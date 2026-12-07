@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+node_modules
+*.o
+src/search
+src/search_dev
+results/d6.txt
+results/d5_ops*.txt
+web/dist/
