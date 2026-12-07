@@ -7,3 +7,9 @@ src/search_dev
 results/d6.txt
 results/d5_ops*.txt
 web/dist/
+ext/
+bench/nearest
+bench/rfbench
+src/alg
+src/alg_dev
+results/*.bin
