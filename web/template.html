@@ -47,6 +47,29 @@ section.table > p { margin: 0 0 16px; color: var(--sub); max-width: 40em; }
 .grid button.sel { outline: 2.5px solid var(--fold); outline-offset: 1px; }
 .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--sub); margin: 10px 0 0; }
 .legend i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-right: 4px; }
+section.free { margin-top: 72px; }
+section.free h2, section.vs h2 { font-size: 22px; margin: 0 0 4px; }
+section.free > p, section.vs > p { margin: 0 0 18px; color: var(--sub); max-width: 40em; }
+.freewrap { display: grid; grid-template-columns: minmax(260px, 380px) 1fr; gap: 28px; align-items: start; }
+.picker { position: relative; aspect-ratio: 1; touch-action: none; cursor: crosshair; }
+.picker canvas, .picker svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.picker:focus-visible { outline: 3px solid var(--fold); outline-offset: 3px; }
+.plegend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--sub); margin: 10px 0 0; }
+.plegend i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-right: 4px; }
+.fans .big { font-size: clamp(48px, 7vw, 72px); font-weight: 800; line-height: 1; color: var(--kami); }
+.fans .big span { font-size: .4em; margin-left: 4px; }
+.fans .err { margin: 8px 0 0; color: var(--sub); }
+.fans .modes { margin-top: 16px; }
+#fsteps { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+section.vs { margin-top: 72px; }
+.chart { background: #fff; border-radius: 6px; padding: 16px 16px 8px; max-width: 720px; position: relative; }
+.chart svg { display: block; width: 100%; height: auto; }
+.chart .tip { position: absolute; pointer-events: none; background: var(--ink); color: #fff; font-size: 13px; padding: 4px 8px; border-radius: 4px; white-space: nowrap; transform: translate(-50%, -120%); }
+.chart table { border-collapse: collapse; font-size: 13px; margin: 6px 0 8px; font-variant-numeric: tabular-nums; }
+.chart th, .chart td { padding: 2px 10px 2px 0; text-align: right; font-weight: 400; color: var(--sub); }
+.chart th:first-child { text-align: left; }
+.chart details summary { font-size: 13px; color: var(--sub); cursor: pointer; }
+@media (max-width: 760px) { .freewrap { grid-template-columns: 1fr; } #fsteps { grid-template-columns: 1fr 1fr; gap: 10px; } }
 footer { margin-top: 56px; font-size: 13px; color: var(--sub); max-width: 46em; }
 button:focus-visible { outline: 3px solid var(--fold); outline-offset: 2px; }
 @media (max-width: 560px) {
@@ -70,6 +93,23 @@ button:focus-visible { outline: 3px solid var(--fold); outline-offset: 2px; }
   <p id="tablenote"></p>
   <div class="grid" id="grid"></div>
   <div class="legend" id="legend"></div>
+</section>
+<section class="free" id="free">
+  <h2>紙の上の好きな点に印をつける</h2>
+  <p>正方形を押すと、その点にいちばん少ない回数で近づく折り方を出します。色は、15 cm の紙で 0.1 mm 以内に届く回数です。</p>
+  <div class="freewrap">
+    <div>
+      <div class="picker" id="picker" tabindex="0" role="application" aria-label="印をつけたい点を選ぶ。矢印キーで動かせます"><canvas id="heat" width="404" height="404"></canvas><svg id="pick" viewBox="0 0 100 100"></svg></div>
+      <div class="plegend" id="plegend"></div>
+    </div>
+    <div class="fans" id="fans"></div>
+  </div>
+  <ol class="steps" id="fsteps"></ol>
+</section>
+<section class="vs" id="vs">
+  <h2>ReferenceFinder とくらべる</h2>
+  <p>同じ点を目標にして、折る回数ごとの誤差（15 cm の紙、すべての点の中央値）をくらべました。一度つけた折り線は何度でも使えるので、同じ回数でもずっと近くまで届きます。</p>
+  <div class="chart" id="chart"></div>
 </section>
 <footer id="foot"></footer>
 </main>
@@ -100,26 +140,26 @@ function seg(l, cls) {
   const p = clip(l); if (p.length < 2) return '';
   return `<line x1="${X(p[0][0])}" y1="${Y(p[0][1])}" x2="${X(p[1][0])}" y2="${Y(p[1][1])}" ${cls}/>`;
 }
-function diagram(e, i) {
+function diagram(e, i, mode = st.mode, uid = '') {
   const s = e.steps, last = i === s.length - 1;
-  let g = `<svg viewBox="-8 -8 116 116" role="img" aria-label="${i + 1}回目の折り"><defs><marker id="ah${i}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${'#f2b134'}"/></marker></defs>`;
+  let g = `<svg viewBox="-8 -8 116 116" role="img" aria-label="${i + 1}回目の折り"><defs><marker id="ah${uid}${i}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${'#f2b134'}"/></marker></defs>`;
   g += `<rect x="0" y="0" width="100" height="100" fill="var(--kami)"/>`;
   for (let j = 0; j < i; j++) g += seg(s[j].l, 'stroke="var(--kami-crease)" stroke-width="0.9"');
-  const target = last && st.mode !== 'mark';
+  const target = last && mode !== 'mark';
   g += seg(s[i].l, target ? 'stroke="var(--fold)" stroke-width="2.2"' : 'stroke="var(--fold)" stroke-width="1.6" stroke-dasharray="4 3"');
-  if (st.mode === 'split' && last) for (let j = 0; j < i; j++) { const l = s[j].l; if (Math.abs(l[0]) < 1e-12 || Math.abs(l[1]) < 1e-12) g += seg(l, 'stroke="var(--fold)" stroke-width="1.4"'); }
-  const mv = s[i].mv;
-  if (mv) {
-    const [p, q] = mv, mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, dx = q[0] - p[0], dy = q[1] - p[1];
+  if (mode === 'split' && last) for (let j = 0; j < i; j++) { const l = s[j].l; if (Math.abs(l[0]) < 1e-12 || Math.abs(l[1]) < 1e-12) g += seg(l, 'stroke="var(--fold)" stroke-width="1.4"'); }
+  const mvs = !s[i].mv ? [] : Array.isArray(s[i].mv[0][0]) ? s[i].mv : [s[i].mv];
+  for (const [p, q] of mvs) {
+    const mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, dx = q[0] - p[0], dy = q[1] - p[1];
     const cx = mx - dy * 0.35, cy = my + dx * 0.35;
-    g += `<path d="M${X(p[0])} ${Y(p[1])} Q${X(cx)} ${Y(cy)} ${X(q[0])} ${Y(q[1])}" fill="none" stroke="var(--fold)" stroke-width="1.3" marker-end="url(#ah${i})"/>`;
+    g += `<path d="M${X(p[0])} ${Y(p[1])} Q${X(cx)} ${Y(cy)} ${X(q[0])} ${Y(q[1])}" fill="none" stroke="var(--fold)" stroke-width="1.3" marker-end="url(#ah${uid}${i})"/>`;
     g += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="2.2" fill="var(--fold)"/>`;
   }
-  for (const [x, y, n, born] of e.labels) if (born <= i && (s[i].text.includes('点' + n) || (last && st.mode === 'mark' && false))) {
+  for (const [x, y, n, born] of e.labels) if (born <= i && (s[i].text.includes('点' + n) || false)) {
     const lx = Math.min(Math.max(x * 100, 6), 94), ly = Math.min(Math.max((1 - y) * 100, 6), 94);
     g += `<circle cx="${X(x)}" cy="${Y(y)}" r="2" fill="#fff"/><text x="${lx + (x > .5 ? -5 : 5)}" y="${ly + (y > .5 ? 8 : -4)}" font-size="8" font-weight="700" fill="#fff" text-anchor="middle">${n}</text>`;
   }
-  if (last && st.mode === 'mark' && e.mark) g += `<circle cx="${X(e.mark[0])}" cy="${Y(e.mark[1])}" r="4" fill="none" stroke="var(--fold)" stroke-width="2"/>`;
+  if (last && mode === 'mark' && e.mark) g += `<circle cx="${X(e.mark[0])}" cy="${Y(e.mark[1])}" r="4" fill="none" stroke="var(--fold)" stroke-width="2"/>`;
   return g + '</svg>';
 }
 function render() {
@@ -185,6 +225,89 @@ document.getElementById('foot').innerHTML = FOOT;
 window.addEventListener('hashchange', () => { parseHash(); render(); });
 window.addEventListener('popstate', () => { parseHash(); render(); });
 parseHash(); render();
+
+// ---- any point on the paper ----
+const EPS = 0.1 / 150;  // 0.1 mm on a 15 cm sheet
+const PSH = {1: '#eef3fa', 2: '#eef3fa', 3: '#cddcf0', 4: '#7f9fd0', 5: '#23406e'}, PMORE = '#f0d9a0';
+const mm = e => { const v = e * 150; return v >= 1 ? v.toFixed(1) + ' mm' : v >= 0.01 ? v.toFixed(2) + ' mm' : v >= 0.001 ? v.toFixed(3) + ' mm' : '0.001 mm 未満'; };
+let fp = {i: 37, j: 62, k: null};
+function fkey(i, j) {
+  let x = Math.min(i, 100 - i), y = Math.min(j, 100 - j); const sw = x > y; if (sw) [x, y] = [y, x];
+  return {key: (x / 100).toFixed(2) + ',' + (y / 100).toFixed(2), sw, fx: i > 50, fy: j > 50};
+}
+function need(f) { const e = f.e; for (let k = 1; k <= e.length; k++) if (e[k - 1] <= EPS) return k; return 0; }
+function mapE(e, t) {  // carry a stored answer (made for the folded-in point) to the chosen point
+  const P = ([x, y]) => { if (t.sw) [x, y] = [y, x]; return [t.fx ? 1 - x : x, t.fy ? 1 - y : y]; };
+  const Lm = ([a, b, c]) => { if (t.sw) [a, b] = [b, a]; if (t.fx) { c -= a; a = -a; } if (t.fy) { c -= b; b = -b; } return [a, b, c]; };
+  const NAMES = {'左下の角': [0, 0], '右下の角': [1, 0], '左上の角': [0, 1], '右上の角': [1, 1], '下の辺': [.5, 0], '上の辺': [.5, 1], '左の辺': [0, .5], '右の辺': [1, .5]};
+  const back = {}; for (const [n, p] of Object.entries(NAMES)) { const q = P(p); back[n] = Object.keys(NAMES).find(m => NAMES[m][0] === q[0] && NAMES[m][1] === q[1]); }
+  const tx = s => s.replace(/左下の角|右下の角|左上の角|右上の角|下の辺|上の辺|左の辺|右の辺/g, m => back[m]);
+  return {n: e.n, mark: P(e.mark), labels: e.labels.map(([x, y, n, b]) => [...P([x, y]), n, b]),
+    steps: e.steps.map(s => ({text: tx(s.text), l: Lm(s.l), mv: s.mv ? s.mv.map(([p, q]) => [P(p), P(q)]) : null}))};
+}
+function drawHeat() {
+  const c = document.getElementById('heat'), g = c.getContext('2d'), n = 101, w = c.width / n;
+  for (let i = 0; i <= 100; i++) for (let j = 0; j <= 100; j++) {
+    const f = FREE[fkey(i, j).key], k = f ? need(f) : 0;
+    g.fillStyle = k ? PSH[k] : PMORE; g.fillRect(i * w, (100 - j) * w, w + .5, w + .5);
+  }
+  const ks = [3, 4, 5].filter(k => k <= FMAX);
+  document.getElementById('plegend').innerHTML = ks.map(k => `<span><i style="background:${PSH[k]}"></i>${k === 3 ? '3回以下' : k + '回'}</span>`).join('') + `<span><i style="background:${PMORE}"></i>${FMAX + 1}回以上</span>`;
+}
+function renderFree() {
+  const t = fkey(fp.i, fp.j), f = FREE[t.key], x = fp.i / 100, y = fp.j / 100;
+  document.getElementById('pick').innerHTML = `<circle cx="${x * 100}" cy="${(1 - y) * 100}" r="2.6" fill="none" stroke="#fff" stroke-width="1.6"/><circle cx="${x * 100}" cy="${(1 - y) * 100}" r="4.2" fill="none" stroke="var(--ink)" stroke-width=".8"/>`;
+  const fans = document.getElementById('fans'), ol = document.getElementById('fsteps');
+  if (!f) { fans.innerHTML = ''; ol.innerHTML = ''; return; }
+  const avail = Object.keys(f.s).map(Number).sort((a, b) => a - b);
+  let k = fp.k && f.s[fp.k] ? fp.k : (avail.find(k => f.e[k - 1] <= EPS) || avail[avail.length - 1]);
+  const e = mapE(f.s[k], t);
+  fans.innerHTML = `<div class="big">${k}<span>回</span></div><p class="err">点 (${x.toFixed(2)}, ${y.toFixed(2)}) から ${mm(f.e[k - 1])} の点に印がつきます（15 cm の紙）。</p><div class="modes" role="group" aria-label="折る回数">` +
+    avail.map(kk => `<button aria-pressed="${kk === k}" data-k="${kk}">${kk}回<small>${mm(f.e[kk - 1])}</small></button>`).join('') + '</div>';
+  fans.querySelectorAll('button[data-k]').forEach(b => b.onclick = () => { fp.k = +b.dataset.k; renderFree(); });
+  ol.innerHTML = e.steps.map((s, i) => `<li class="${i === e.steps.length - 1 ? 'final' : ''}"><div class="no">${i + 1}</div>${diagram(e, i, 'mark', 'f')}<p>${s.text}</p>${i === e.steps.length - 1 ? '<p class="res">最後の折り線と、もう一本の線が交わる点が印です。</p>' : ''}</li>`).join('');
+}
+function initFree() {
+  const pk = document.getElementById('picker');
+  const at = ev => { const r = pk.getBoundingClientRect(); fp.i = Math.round(Math.min(Math.max((ev.clientX - r.left) / r.width, 0), 1) * 100); fp.j = Math.round(Math.min(Math.max(1 - (ev.clientY - r.top) / r.height, 0), 1) * 100); fp.k = null; renderFree(); };
+  let down = false;
+  pk.addEventListener('pointerdown', ev => { down = true; pk.setPointerCapture(ev.pointerId); at(ev); });
+  pk.addEventListener('pointermove', ev => { if (down) at(ev); });
+  pk.addEventListener('pointerup', () => { down = false; });
+  pk.addEventListener('keydown', ev => {
+    const d = ev.shiftKey ? 10 : 1, mv = {ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, d], ArrowDown: [0, -d]}[ev.key];
+    if (!mv) return; ev.preventDefault(); fp.i = Math.min(100, Math.max(0, fp.i + mv[0])); fp.j = Math.min(100, Math.max(0, fp.j + mv[1])); fp.k = null; renderFree();
+  });
+  drawHeat(); renderFree();
+}
+// ---- comparison chart ----
+function renderChart() {
+  const W = 680, H = 300, L = 88, R = 150, T = 16, B = 40, lo = -4, hi = 2;  // log10 mm
+  const xs = k => L + (k - 1) / 5 * (W - L - R), ys = v => T + (hi - Math.log10(Math.max(v, 1e-4))) / (hi - lo) * (H - T - B);
+  const series = [['ReferenceFinder', '#c0841a', VS.rf], ['すべての折り方を調べた結果', '#3563a8', VS.ours]];
+  let g = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="折る回数と誤差の中央値">`;
+  for (let p = lo; p <= hi; p++) { const yy = ys(10 ** p); g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="var(--rule)" stroke-width="1"/><text x="${L - 8}" y="${yy + 4}" font-size="12" fill="var(--sub)" text-anchor="end">${p >= 0 ? 10 ** p : (10 ** p).toFixed(-p)} mm</text>`; }
+  for (let k = 1; k <= 6; k++) g += `<text x="${xs(k)}" y="${H - B + 20}" font-size="12" fill="var(--sub)" text-anchor="middle">${k}回</text>`;
+  g += `<text x="${(L + W - R) / 2}" y="${H - 4}" font-size="12" fill="var(--sub)" text-anchor="middle">折る回数（ReferenceFinder は rank）</text>`;
+  for (const [name, col, v] of series) {
+    const pts = v.map((e, i) => [xs(i + 1), ys(e * 150)]);
+    g += `<polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="${col}" stroke-width="2"/>`;
+    pts.forEach((p, i) => g += `<circle cx="${p[0]}" cy="${p[1]}" r="4.5" fill="${col}" stroke="#fff" stroke-width="2"/><circle class="hit" cx="${p[0]}" cy="${p[1]}" r="14" fill="transparent" data-t="${name}：${i + 1}回で ${mm(v[i])}"/>`);
+    const last = pts[pts.length - 1];
+    g += `<text x="${last[0] + 10}" y="${last[1] + 4}" font-size="13" fill="var(--ink)">${name === 'ReferenceFinder' ? 'ReferenceFinder' : 'この研究'}</text>`;
+  }
+  g += '</svg>';
+  const row = (name, v) => `<tr><th>${name}</th>${[1, 2, 3, 4, 5, 6].map(k => `<td>${v[k - 1] !== undefined ? mm(v[k - 1]) : '—'}</td>`).join('')}</tr>`;
+  const box = document.getElementById('chart');
+  box.innerHTML = g + `<div class="tip" hidden></div><details><summary>表で見る</summary><table><tr><th></th>${[1, 2, 3, 4, 5, 6].map(k => `<th>${k}回</th>`).join('')}</tr>${row('ReferenceFinder', VS.rf)}${row('この研究', VS.ours)}</table></details>`;
+  const tip = box.querySelector('.tip');
+  box.querySelectorAll('.hit').forEach(c => {
+    c.addEventListener('pointerenter', () => { const r = box.getBoundingClientRect(), b = c.getBoundingClientRect(); tip.hidden = false; tip.textContent = c.dataset.t; tip.style.left = (b.left + b.width / 2 - r.left) + 'px'; tip.style.top = (b.top - r.top + 6) + 'px'; });
+    c.addEventListener('pointerleave', () => { tip.hidden = true; });
+  });
+}
+if (typeof FREE !== 'undefined') initFree(); else document.getElementById('free').remove();
+if (typeof VS !== 'undefined') renderChart(); else document.getElementById('vs').remove();
 </script>
 </body>
 </html>

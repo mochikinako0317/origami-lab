@@ -13,3 +13,4 @@ bench/rfbench
 src/alg
 src/alg_dev
 results/*.bin
+src/alg_*

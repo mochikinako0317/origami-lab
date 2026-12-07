@@ -1,5 +1,6 @@
-"""Build web/dist/index.html from a described result file.
-Usage: python tools/build_web.py results/desc6.json MAXD GRIDMAX"""
+"""Build web/dist/index.html.
+Usage: python tools/build_web.py results/desc6.json MAXD GRIDMAX [points.json FMAX vs.json]
+points.json: tools/describe_alg.py points output for the 0.01 lattice; vs.json: {"rf": [...], "ours": [...]} median errors."""
 import json, sys, os
 
 desc, maxd, gridmax = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
@@ -8,9 +9,36 @@ foot = (f'紙を折って開くたびに新しい線ができる、と考えて�
         f'線と線を重ねる、点を通り線に垂直に折る、点を線に乗せる、の5種類（藤田・Justin の折り紙の公理のうち、答えが分数になるもの）です。'
         f'点を線に乗せるときは、紙の上に乗るものだけを数えます。{maxd}回までのすべての折り方を正確な分数の計算で調べ、'
         f'それぞれの位置に届く最少の回数を求めました。結果は別に書いたプログラムでも確かめています。')
+
+
+def rnd(o):
+    if isinstance(o, float):
+        return round(o, 5)
+    if isinstance(o, list):
+        return [rnd(v) for v in o]
+    if isinstance(o, dict):
+        return {k: rnd(v) for k, v in o.items()}
+    return o
+
+
+extra = ''
+if len(sys.argv) > 4:
+    P, fmax = json.load(open(sys.argv[4])), int(sys.argv[5])
+    free = {}
+    for key, by in P.items():
+        ks = sorted(int(k) for k in by)
+        err = [by[str(k)]['err'] for k in range(1, max(ks) + 1)]
+        free[key] = {'e': [float(f'{e:.3g}') for e in err],
+                     's': {k: rnd({x: by[k][x] for x in ('n', 'mark', 'steps', 'labels')}) for k in by if int(k) >= 3}}
+    vs = json.load(open(sys.argv[6]))
+    foot += ('　好きな点の折り方は、O6（2つの点を2本の線に同時に乗せる）を含む7種類すべての折り方を使い、'
+             f'ReferenceFinder と同じ規則（見えている点や縁だけを動かす、細いフラップを作らない、20°以上で交わる線の交点だけを印にする）で{fmax}回まで調べ尽くした結果です。'
+             '0.01 刻みの点ごとに最も近い印を求め、手順はすべて 60 桁の計算で再生して確かめています。')
+    extra = ('const FREE = ' + json.dumps(free, ensure_ascii=False, separators=(',', ':')) + f';\nconst FMAX = {fmax};\n'
+             + 'const VS = ' + json.dumps(vs) + ';\n')
 html = open('web/template.html').read().replace(
     '/*DATA*/', 'const DATA = ' + json.dumps(D, ensure_ascii=False, separators=(',', ':')) + f';\nconst MAXD = {maxd};\nconst GRIDMAX = {gridmax};\n'
-    + 'const FOOT = ' + json.dumps(foot, ensure_ascii=False) + ';')
+    + 'const FOOT = ' + json.dumps(foot, ensure_ascii=False) + ';\n' + extra)
 os.makedirs('web/dist', exist_ok=True)
 open('web/dist/index.html', 'w').write(html)
 print('wrote web/dist/index.html', len(html) // 1024, 'KB')

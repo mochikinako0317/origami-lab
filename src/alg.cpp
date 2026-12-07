@@ -233,7 +233,7 @@ static bool skinny(const Ln& l) {
     Pt m = {(p1.x + p2.x) / 2, (p1.y + p2.y) / 2};
     Ln b; if (!mk(-l.b, l.a, -l.b * m.x + l.a * m.y, b)) return true;
     Pt b1, b2; clip(b, b1, b2);
-    return aspect(p1, p2, b1) < 0.1L || aspect(p1, p2, b2) < 0.1L;
+    return aspect(p1, p2, b1) < 0.1L - 1e-12L || aspect(p1, p2, b2) < 0.1L - 1e-12L;  // exactly 0.1 is allowed, as in RF
 }
 static bool rf_ok(const vector<Ln>& L, const vector<Pt>& P, const Ln& m, const struct Mv& o);
 
@@ -276,6 +276,10 @@ static inline Pt fund(Pt p) {  // fold into 0 <= x <= y <= 1/2
 }
 struct PBest { R err = 9; vector<Ln> seq; vector<struct Mv> ops; Pt at; };
 static vector<Pt> PT, PTF;
+// buckets over the fundamental triangle (x, y in [0, 1/2]): cell 1/(2 PB_N); neighbours within PB_K cells cover radius PB_R
+static const int PB_N = 100, PB_K = 4;
+static const R PB_R = (R)PB_K / (2 * PB_N);
+static vector<vector<int>> PBK;
 static vector<Tgt> TG;
 static inline R foldpos(R t) { return min(t, 1 - t); }
 static inline R folddir(R phi) {  // direction in units of pi, folded by the 8 symmetries to [0, 1/4]
@@ -337,12 +341,17 @@ int main(int argc, char** argv) {
     int NT = TG.size();
     if (getenv("PTS")) { ifstream f(getenv("PTS")); R x, y; while (f >> x >> y) { PT.push_back({x, y}); PTF.push_back(fund({x, y})); } }
     int NP = PT.size();
+    PBK.assign(PB_N * PB_N, {});
+    for (int i = 0; i < NP; i++) PBK[min(PB_N - 1, (int)(PTF[i].y * 2 * PB_N)) * PB_N + min(PB_N - 1, (int)(PTF[i].x * 2 * PB_N))].push_back(i);
     vector<vector<PBest>> pbest(NP, vector<PBest>(D + 1));
     const char* gridout = getenv("GRID");
     RFRULES = getenv("RFRULES") != nullptr;
     if (gridout) { GALL.assign((size_t)GN * GN, 255); GANG.assign((size_t)GN * GN, 255); }
     // best[target][0 = crease, 1 = mark] for pos; best[target][0] for dir
     vector<array<Best, 2>> best(NT);
+    const bool LASTX = getenv("LAST") != nullptr;  // also edge-parallel creases with one more fold (free model)
+    vector<Best> best7(NT);
+    for (auto& b : best7) b.folds = 99;
     for (auto& b : best) b[0].folds = b[1].folds = 99;
     vector<pair<vector<Ln>, vector<Mv>>> level = {{{}, {}}};
     unordered_set<Key, KH> seen;
@@ -352,6 +361,7 @@ int main(int argc, char** argv) {
         int T = omp_get_max_threads();
         vector<vector<pair<vector<Ln>, vector<Mv>>>> next(T);
         vector<vector<array<Best, 2>>> lb(T, best);
+        vector<vector<Best>> lb7(LASTX ? T : 0, best7);
         vector<vector<vector<PBest>>> lp(NP ? T : 0, pbest);
         long long nmoves = 0;
 #pragma omp parallel for schedule(dynamic, 4) reduction(+ : nmoves)
@@ -367,10 +377,16 @@ int main(int argc, char** argv) {
             auto ptcheck = [&](const Pt& p, int k, const vector<Ln>& seq, const vector<Mv>& o) {
                 if (p.s < MINSINE) return;  // marks need lines crossing at >= 20 degrees
                 Pt f = fund(p);
-                for (int i = 0; i < NP; i++) {
+                auto upd = [&](int i) {
                     R e = hypotl(f.x - PTF[i].x, f.y - PTF[i].y);
                     if (e < lp[tid][i][k].err) { lp[tid][i][k].err = e; lp[tid][i][k].seq = seq; lp[tid][i][k].ops = o; lp[tid][i][k].at = p; }
-                }
+                };
+                if (k <= 3) { for (int i = 0; i < NP; i++) upd(i); return; }
+                // from 4 folds on, every target has a reference point within PB_R, so only nearby targets can improve
+                int bx = min(PB_N - 1, (int)(f.x * 2 * PB_N)), by = min(PB_N - 1, (int)(f.y * 2 * PB_N));
+                for (int y = max(0, by - PB_K); y <= min(PB_N - 1, by + PB_K); y++)
+                    for (int x = max(0, bx - PB_K); x <= min(PB_N - 1, bx + PB_K); x++)
+                        for (int i : PBK[y * PB_N + x]) upd(i);
             };
             if (NP) for (auto& p : P) ptcheck(p, (int)cr.size(), cr, ops);
             unordered_set<array<long long, 3>, LH> got;
@@ -396,10 +412,53 @@ int main(int argc, char** argv) {
                     for (auto& e : EDGES) { Pt p; if (meet(m, e, p)) { mk_[nm++] = foldpos(p.x); mk_[nm++] = foldpos(p.y); } }
                     for (int ti = 0; ti < NT; ti++) {
                         const Tgt& g = TG[ti];
-                        if (g.kind == 1) { if (fabsl(dir - g.v) < 1e-10L) record(ti, 0); continue; }
-                        if (axis && fabsl(pos - g.v) < 1e-10L) record(ti, 0);
-                        for (int k = 0; k < nm; k++) if (mk_[k] > 1e-10L && fabsl(mk_[k] - g.v) < 1e-10L) { record(ti, 1); break; }
+                        if (g.kind == 1) { if (fabsl(dir - g.v) < 1e-13L) record(ti, 0); continue; }
+                        if (axis && fabsl(pos - g.v) < 1e-13L) record(ti, 0);
+                        for (int k = 0; k < nm; k++) if (mk_[k] > 1e-10L && fabsl(mk_[k] - g.v) < 1e-13L) { record(ti, 1); break; }
                     }
+                }
+                if (LASTX && d == D && NT) {
+                    vector<Pt> NPt;
+                    for (auto& l : L) { Pt p; if (meet(m, l, p)) NPt.push_back(p); }
+                    auto& B7 = lb7[tid];
+                    auto cand = [&](int vert, R v) {
+                        if (v < TOL || v > 1 - TOL) return;
+                        R u = foldpos(v);
+                        for (int ti = 0; ti < NT; ti++) {
+                            if (TG[ti].kind != 0 || fabsl(u - TG[ti].v) > 1e-13L) continue;
+                            if (best[ti][0].folds <= d || B7[ti].folds <= d + 1) continue;
+                            // confirm with a real move of the child state, and keep its ingredients
+                            vector<Ln> Lc = L; Lc.push_back(m);
+                            vector<Pt> Pc; points_of(Lc, Pc);
+                            Ln want; vert ? mk(1, 0, v, want) : mk(0, 1, v, want);
+                            bool found = false; Mv got_mv{};
+                            moves_of(Lc, Pc, [&](const Ln& c, const Mv& o) { if (!found && same(c, want) && crosses(c)) { found = true; got_mv = o; } });
+                            if (!found) continue;
+                            B7[ti].folds = d + 1;
+                            B7[ti].seq = cr; B7[ti].seq.push_back(m); B7[ti].seq.push_back(want);
+                            B7[ti].ops = ops; B7[ti].ops.push_back(op); B7[ti].ops.push_back(got_mv);
+                        }
+                    };
+                    vector<Pt> all = P; all.insert(all.end(), NPt.begin(), NPt.end());
+                    for (auto& p : NPt) {
+                        cand(1, p.x); cand(0, p.y);                       // O4 through the point
+                        for (auto& q : all) {                             // O2 with a point in the same row / column
+                            if (fabsl(p.y - q.y) < TOL && fabsl(p.x - q.x) > TOL) cand(1, (p.x + q.x) / 2);
+                            if (fabsl(p.x - q.x) < TOL && fabsl(p.y - q.y) > TOL) cand(0, (p.y + q.y) / 2);
+                        }
+                    }
+                    for (auto& l : L) {                                   // O3 of m with another line
+                        Ln t1, t2;
+                        if (fabsl(l.a * m.b - m.a * l.b) < 1e-13L) { if (mk(l.a, l.b, (l.c + m.c) / 2, t1) && (fabsl(t1.a) < 1e-14L || fabsl(t1.b) < 1e-14L)) cand(fabsl(t1.b) < 1e-14L, t1.c / (fabsl(t1.b) < 1e-14L ? t1.a : t1.b)); continue; }
+                        if (mk(l.a - m.a, l.b - m.b, l.c - m.c, t1) && (fabsl(t1.a) < 1e-14L || fabsl(t1.b) < 1e-14L)) cand(fabsl(t1.b) < 1e-14L, t1.c / (fabsl(t1.b) < 1e-14L ? t1.a : t1.b));
+                        if (mk(l.a + m.a, l.b + m.b, l.c + m.c, t2) && (fabsl(t2.a) < 1e-14L || fabsl(t2.b) < 1e-14L)) cand(fabsl(t2.b) < 1e-14L, t2.c / (fabsl(t2.b) < 1e-14L ? t2.a : t2.b));
+                    }
+                    auto o7axis = [&](const Pt& p, const Ln& l1) {        // move p straight across onto l1
+                        if (fabsl(l1.a) > 1e-14L) { R X = (l1.c - l1.b * p.y) / l1.a; if (X > -TOL && X < 1 + TOL && fabsl(X - p.x) > TOL) cand(1, (p.x + X) / 2); }
+                        if (fabsl(l1.b) > 1e-14L) { R Y = (l1.c - l1.a * p.x) / l1.b; if (Y > -TOL && Y < 1 + TOL && fabsl(Y - p.y) > TOL) cand(0, (p.y + Y) / 2); }
+                    };
+                    for (auto& p : NPt) { for (auto& l : L) o7axis(p, l); o7axis(p, m); }
+                    for (auto& p : P) o7axis(p, m);
                 }
                 if (NP && d == D)
                     for (auto& l : L) { Pt p; if (meet(m, l, p)) { p.s = fabsl(m.a * l.b - l.a * m.b); if (p.s >= MINSINE) { auto c = cr; c.push_back(m); auto o = ops; o.push_back(op); ptcheck(p, d, c, o); } } }
@@ -412,6 +471,8 @@ int main(int argc, char** argv) {
                 }
             });
         }
+        for (int t = 0; t < (int)lb7.size(); t++)
+            for (int ti = 0; ti < NT; ti++) if (lb7[t][ti].folds < best7[ti].folds) best7[ti] = lb7[t][ti];
         for (int t = 0; t < (int)lp.size(); t++)
             for (int i = 0; i < NP; i++)
                 for (int k = 0; k <= D; k++) if (lp[t][i][k].err < pbest[i][k].err) pbest[i][k] = lp[t][i][k];
@@ -436,6 +497,7 @@ int main(int argc, char** argv) {
                 auto& b = pbest[i][k];
                 fprintf(f, "%.12Lf %.12Lf %d", PT[i].x, PT[i].y, k);
                 if (b.err > 8) { fprintf(f, " -\n"); continue; }
+                if (k >= 4 && b.err > PB_R) fprintf(stderr, "warning: target %d at %d folds has error %Lg > bucket radius\n", i, k, b.err);
                 int gs = 0; R be = 9;
                 for (int g = 0; g < 8; g++) { Pt q = mapp(b.at, SYMS[g]); R e = hypotl(q.x - PT[i].x, q.y - PT[i].y); if (e < be) { be = e; gs = g; } }
                 Pt q = mapp(b.at, SYMS[gs]);
@@ -450,6 +512,8 @@ int main(int argc, char** argv) {
         fwrite(GALL.data(), 1, GALL.size(), f); fwrite(GANG.data(), 1, GANG.size(), f); fclose(f);
         fprintf(stderr, "grid written to %s (%d x %d, two layers)\n", gridout, GN, GN);
     }
+    for (int ti = 0; ti < NT; ti++)  // one fold deeper: only creases not reached within D folds
+        if (TG[ti].kind == 0 && best[ti][0].folds == 99 && best7[ti].folds != 99) best[ti][0] = best7[ti];
     for (int ti = 0; ti < NT; ti++)
         for (int s = 0; s < (TG[ti].kind == 1 ? 1 : 2); s++) {
             auto& b = best[ti][s];

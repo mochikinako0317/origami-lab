@@ -1,0 +1,29 @@
+depth 1: from 1 states, 4 moves, new states 2, 0.2s
+depth 2: from 2 states, 40 moves, new states 12, 0.4s
+depth 3: from 12 states, 1113 moves, new states 804, 0.6s
+depth 4: from 804 states, 347127 moves, new states 286568, 17.4s
+depth 5: from 286568 states, 447566221 moves, new states 0, 1385.2s
+grid written to results/grid5.bin (16384 x 16384, two layers)
+	Command being timed: "./src/alg_new 5 0x7F results/targets.txt"
+	User time (seconds): 3988.97
+	System time (seconds): 21.25
+	Percent of CPU this job got: 283%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 23:33.70
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 729108
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 61097
+	Voluntary context switches: 1264
+	Involuntary context switches: 493552
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 1048664
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

@@ -157,7 +157,7 @@ def skinny(l):
     m = ((p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2)
     b = mk(-l[1], l[0], -l[1] * m[0] + l[0] * m[1])
     b1, b2 = clip(b)
-    return aspect(p1, p2, b1) < mpf('0.1') or aspect(p1, p2, b2) < mpf('0.1')
+    return aspect(p1, p2, b1) < mpf('0.1') - mpf('1e-12') or aspect(p1, p2, b2) < mpf('0.1') - mpf('1e-12')
 
 
 def rf_ok(op, ix, L, P, c):
@@ -247,7 +247,7 @@ for ln in open(sys.argv[2]):
     if f[3] == '-1':
         continue
     name, kind, slot = f[0], f[1], f[2]
-    L, err = replay(f[4:], False)
+    L, err = replay(f[4:], len(sys.argv) > 3 and sys.argv[3] == 'rf')
     if err is None:
         c = L[-1]
         want = TG[name][1]
