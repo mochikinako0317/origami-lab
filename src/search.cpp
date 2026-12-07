@@ -16,6 +16,7 @@ typedef long long ll;
 typedef __int128 LL;
 
 static atomic<long long> overflow_count{0};
+static thread_local long long tl_over = 0;  // overflows in the current thread (triggers the exact fallback)
 
 static inline LL ab(LL a) { return a < 0 ? -a : a; }
 static inline LL g128(LL a, LL b) { a = ab(a); b = ab(b); while (b) { LL t = a % b; a = b; b = t; } return a; }
@@ -28,7 +29,7 @@ struct Pt { ll x, y, d; };    // (x/d, y/d), d > 0, gcd 1
 static inline bool operator==(const Pt& p, const Pt& q) { return p.x == q.x && p.y == q.y && p.d == q.d; }
 
 static inline bool mul(LL a, LL b, LL& r) {
-    if (__builtin_mul_overflow(a, b, &r) || ab(r) >= (((LL)1) << 120)) { overflow_count++; return false; }
+    if (__builtin_mul_overflow(a, b, &r) || ab(r) >= (((LL)1) << 120)) { (overflow_count++, tl_over++); return false; }
     return true;
 }
 
@@ -37,7 +38,7 @@ static bool mkline(LL a, LL b, LL c, Line& o) {
     LL g = g128(g128(a, b), c);
     a /= g; b /= g; c /= g;
     if (a < 0 || (a == 0 && b < 0)) { a = -a; b = -b; c = -c; }
-    if (ab(a) > LIM || ab(b) > LIM || ab(c) > LIM) { overflow_count++; return false; }
+    if (ab(a) > LIM || ab(b) > LIM || ab(c) > LIM) { (overflow_count++, tl_over++); return false; }
     o = {(ll)a, (ll)b, (ll)c};
     return true;
 }
@@ -46,7 +47,7 @@ static bool mkpt(LL x, LL y, LL d, Pt& o) {
     if (d < 0) { x = -x; y = -y; d = -d; }
     LL g = g128(g128(x, y), d);
     x /= g; y /= g; d /= g;
-    if (ab(x) > LIM || ab(y) > LIM || d > LIM) { overflow_count++; return false; }
+    if (ab(x) > LIM || ab(y) > LIM || d > LIM) { (overflow_count++, tl_over++); return false; }
     o = {(ll)x, (ll)y, (ll)d};
     return true;
 }
@@ -260,7 +261,59 @@ static void moves_of(const vector<Line>& L, const vector<Pt>& P, vector<Line>& o
             for (auto& l2 : L) if (o7(p, l1, l2, t)) add(t);
 }
 
-struct Target { int folds; vector<Line> seq; };
+#include "big.hpp"
+struct Target { int folds; vector<Line> seq; string text; };
+// ---------------------------------------------------------------- one more fold, axis-parallel only (depth D+1 crease targets)
+// Axis-parallel creases a state can make: O4/O1/O5 through a point -> that point's coordinate; O2 between two points in
+// the same row/column -> their midpoint; O3 -> bisectors of two lines that are axis-parallel; O7 with an axis direction ->
+// halfway between a point and the place it lands on a line when moved straight (the place must be on the paper).
+static inline pair<ll, ll> rfrac(ll n, ll d) { ll g = __gcd(n < 0 ? -n : n, d); if (g == 0) g = 1; return {n / g, d / g}; }
+struct PairHash { size_t operator()(const pair<ll, ll>& p) const { return (size_t)p.first * 1000003u ^ (size_t)p.second * 998244353u; } };
+static inline bool axis_line(int vert, LL num, LL den, Line& o) {  // x = num/den (vert) or y = num/den
+    if (den < 0) { num = -num; den = -den; }
+    if (num <= 0 || num >= den) return false;
+    return vert ? mkline(den, 0, num, o) : mkline(0, den, num, o);
+}
+// candidate axis lines that involve the new line m or the new points NP (P = all points incl. NP, rows/cols of old points)
+static void axis_new(const vector<Line>& L, const Line& m, const vector<Pt>& NP, const vector<Pt>& P,
+                     const unordered_map<pair<ll, ll>, vector<pair<ll, ll>>, PairHash>* rowcol, vector<Line>& out) {
+    Line t, tt[2];
+    for (auto& p : NP) {
+        if (axis_line(1, p.x, p.d, t)) out.push_back(t);
+        if (axis_line(0, p.y, p.d, t)) out.push_back(t);
+        // O2 with any point in the same row (vertical crease) / column (horizontal crease)
+        for (int dir = 0; dir < 2; dir++) {
+            auto key = dir == 0 ? rfrac(p.y, p.d) : rfrac(p.x, p.d);
+            auto it = rowcol[dir].find(key);
+            auto other = dir == 0 ? rfrac(p.x, p.d) : rfrac(p.y, p.d);
+            auto tryv = [&](pair<ll, ll> v) {  // midpoint of other and v
+                if (v == other) return;
+                if (axis_line(dir == 0, (LL)other.first * v.second + (LL)v.first * other.second, 2 * (LL)other.second * v.second, t)) out.push_back(t);
+            };
+            if (it != rowcol[dir].end()) for (auto& v : it->second) tryv(v);
+            for (auto& q : NP) {
+                if (dir == 0 ? rfrac(q.y, q.d) != key : rfrac(q.x, q.d) != key) continue;
+                tryv(dir == 0 ? rfrac(q.x, q.d) : rfrac(q.y, q.d));
+            }
+        }
+        for (auto& l1 : L) for (int e : {0, 2}) if (o7(p, l1, EDGES[e], t) && (t.a == 0 || t.b == 0)) out.push_back(t);
+    }
+    for (auto& p : P) for (int e : {0, 2}) if (o7(p, m, EDGES[e], t) && (t.a == 0 || t.b == 0)) out.push_back(t);
+    for (auto& l : L) { int n = bisectors(m, l, tt); for (int k = 0; k < n; k++) if (tt[k].a == 0 || tt[k].b == 0) out.push_back(tt[k]); }
+}
+// can the state (L, P) make the axis line x = v (vert) / y = v with one fold?
+static bool can_make(const vector<Line>& L, const vector<Pt>& P, int vert, LL vn, LL vd) {
+    Line target, t, tt[2];
+    if (!axis_line(vert, vn, vd, target)) return false;
+    for (auto& p : P) if ((vert ? (LL)p.x * vd : (LL)p.y * vd) == vn * p.d) return true;
+    for (size_t i = 0; i < P.size(); i++)
+        for (size_t j = i + 1; j < P.size(); j++) if (bisect(P[i], P[j], t) && t == target) return true;
+    for (size_t i = 0; i < L.size(); i++)
+        for (size_t j = i + 1; j < L.size(); j++) { int n = bisectors(L[i], L[j], tt); for (int k = 0; k < n; k++) if (tt[k] == target) return true; }
+    for (auto& p : P) for (auto& l1 : L) if (o7(p, l1, EDGES[vert ? 0 : 2], t) && t == target) return true;
+    return false;
+}
+
 static inline bool axis_pos(const Line& l, ll& n, ll& d) {
     // a x = c (b == 0) or b y = c (a == 0); position c/a; we report min(t, 1 - t)
     LL a, c;
@@ -275,6 +328,9 @@ int main(int argc, char** argv) {
     int D = argc > 1 ? atoi(argv[1]) : 4;
     ll MAXDEN = argc > 2 ? atoll(argv[2]) : 1024;
     if (argc > 3) OPS = (int)strtol(argv[3], nullptr, 0);
+    const bool FORCE_EXACT = getenv("FORCE_EXACT") != nullptr;  // test: everything through the GMP path
+    bool LAST = argc > 4 && string(argv[4]) == "last";  // also find crease / split targets one fold deeper (axis-parallel last fold)
+    map<pair<ll, ll>, Target> crease7, split7;
     vector<vector<Line>> level = {{}};
     unordered_set<Key, KeyHash> seen;
     seen.insert(canon({}));
@@ -305,20 +361,101 @@ int main(int argc, char** argv) {
     for (int d = 1; d <= D; d++) {
         int T = omp_get_max_threads();
         vector<vector<vector<Line>>> next(T);
-        vector<map<pair<ll, ll>, Target>> lc(T), lm(T), ls(T);
-        long long nmoves = 0;
-#pragma omp parallel for schedule(dynamic, 16) reduction(+ : nmoves)
+        vector<map<pair<ll, ll>, Target>> lc(T), lm(T), ls(T), lc7(T), ls7(T);
+        long long nmoves = 0, big_parents = 0, big_children = 0;
+#pragma omp parallel for schedule(dynamic, 16) reduction(+ : nmoves, big_parents, big_children)
         for (size_t si = 0; si < level.size(); si++) {
             int tid = omp_get_thread_num();
             const vector<Line>& cr = level[si];
             vector<Line> L(EDGES, EDGES + 4);
             L.insert(L.end(), cr.begin(), cr.end());
             vector<Pt> P;
+            tl_over = 0;
             points_of(L, P);
             vector<Line> mv;
             moves_of(L, P, mv);
-            nmoves += mv.size();
+            bool parent_big = tl_over > 0 || FORCE_EXACT;  // the fast lists may be incomplete: redo this parent exactly
+            vector<BL> BLs, bmv;
+            vector<BP> BPs;
+            auto exact_parent = [&]() {
+                if (!BLs.empty()) return;
+                for (auto& l : L) BLs.push_back(from_line(l));
+                bpoints(BLs, BPs);
+            };
+            if (parent_big) {
+                exact_parent();
+                bmoves(BLs, BPs, bmv);
+                mv.clear();
+                big_parents++;
+            }
+            nmoves += parent_big ? bmv.size() : mv.size();
+            auto seqtext = [&](const string& tail) {
+                string t;
+                for (auto& l : cr) t += to_string(l.a) + "," + to_string(l.b) + "," + to_string(l.c) + " ";
+                return t + tail;
+            };
+            auto rec = [&](map<pair<ll, ll>, Target>& M, const map<pair<ll, ll>, Target>& G, const mpq_class& v, int folds, const string& text) {
+                if (v <= 0 || v >= 1) return;
+                mpq_class u = v * 2 > 1 ? 1 - v : v;
+                if (u.get_den() > (long)MAXDEN) return;
+                auto key = make_pair((ll)u.get_num().get_si(), (ll)u.get_den().get_si());
+                if (!G.count(key) && !M.count(key)) M[key] = {folds, {}, text};
+            };
+            auto child_exact = [&](const BL& m) {
+                exact_parent();
+                string text = seqtext(btext(m));
+                bool axis = m.a == 0 || m.b == 0;
+                if (axis) rec(lc[tid], crease, m.c, d, text);
+                for (auto& l : BLs) {
+                    BP p;
+                    if (!bmeet(m, l, p) || !(p.x == 0 || p.x == 1 || p.y == 0 || p.y == 1)) continue;
+                    rec(lm[tid], mark, p.x, d, text);
+                    rec(lm[tid], mark, p.y, d, text);
+                }
+                vector<BL> Lc = BLs; Lc.push_back(m);
+                auto split_check = [&](const vector<BL>& lines, map<pair<ll, ll>, Target>& M, int folds, const string& tx, const vector<BL>* cands) {
+                    for (int vert = 0; vert < 2; vert++) {
+                        vector<mpq_class> pos;
+                        for (auto& l : lines) if (bcrosses(l) && (vert ? l.b == 0 : l.a == 0)) pos.push_back(l.c);
+                        for (ll N = 3; N <= 12; N++) {
+                            if (split.count({1, N}) || M.count({1, N})) continue;
+                            int nm = 0; ll miss = -1;
+                            for (ll k = 1; k < N && nm < 2; k++) {
+                                mpq_class want((long)k, (long)N); want.canonicalize();
+                                if (find(pos.begin(), pos.end(), want) == pos.end()) { nm++; miss = k; }
+                            }
+                            if (!cands && nm == 0) M[{1, N}] = {folds, {}, tx};
+                            if (cands && nm == 1) {
+                                mpq_class want((long)miss, (long)N); want.canonicalize();
+                                BL target = vert ? BL{1, 0, want} : BL{0, 1, want};
+                                if (find(cands->begin(), cands->end(), target) != cands->end()) M[{1, N}] = {folds, {}, tx + " " + btext(target)};
+                            }
+                        }
+                    }
+                };
+                if (axis) split_check(Lc, ls[tid], d, text, nullptr);
+                if (LAST && d == D) {
+                    vector<BP> Pc; bpoints(Lc, Pc);
+                    vector<BL> cand; baxis_all(Lc, Pc, cand);
+                    for (auto& c : cand) if (find(Lc.begin(), Lc.end(), c) == Lc.end()) rec(lc7[tid], crease, c.c, d + 1, text + " " + btext(c));
+                    split_check(Lc, ls7[tid], d + 1, text, &cand);
+                }
+            };
+            if (parent_big) {
+                for (auto& m : bmv) {
+                    child_exact(m);
+                    Line sm;
+                    if (d < D) {
+                        if (!to_small(m, sm)) { fprintf(stderr, "a stored state needs big numbers; stop\n"); exit(2); }
+                        auto c = cr; c.push_back(sm); next[tid].push_back(c);
+                    }
+                }
+            }
+            unordered_map<pair<ll, ll>, vector<pair<ll, ll>>, PairHash> rowcol[2];  // row y -> xs, column x -> ys
+            if (LAST && d == D)
+                for (auto& p : P) { rowcol[0][rfrac(p.y, p.d)].push_back(rfrac(p.x, p.d)); rowcol[1][rfrac(p.x, p.d)].push_back(rfrac(p.y, p.d)); }
             for (auto& m : mv) {
+                tl_over = 0;
                 ll n, dd;
                 vector<Line> seq;
                 auto mkseq = [&]() { seq = cr; seq.push_back(m); return seq; };
@@ -358,13 +495,52 @@ int main(int argc, char** argv) {
                         if (all) ls[tid][{1, N}] = {d, mkseq()};
                     }
                 }
+                if (LAST && d == D) {
+                    vector<Line> Lc = L; Lc.push_back(m);
+                    vector<Pt> NP, Pc = P;
+                    for (auto& l : L) { Pt p; if (meet(m, l, p) && find(Pc.begin(), Pc.end(), p) == Pc.end()) { NP.push_back(p); Pc.push_back(p); } }
+                    vector<Line> cand;
+                    axis_new(L, m, NP, Pc, rowcol, cand);
+                    for (auto& c : cand) {
+                        ll n2, d2;
+                        if (!crosses(c) || !axis_pos(c, n2, d2) || d2 > MAXDEN) continue;
+                        auto key = make_pair(n2, d2);
+                        if (crease.count(key) || lc7[tid].count(key)) continue;
+                        auto sq = mkseq(); sq.push_back(c);
+                        lc7[tid][key] = {d + 1, sq};
+                    }
+                    // splits one fold deeper: the child lacks exactly one k/N in one direction and can make it
+                    for (int vert = 0; vert < 2; vert++) {
+                        vector<pair<ll, ll>> pos;
+                        for (auto& l : Lc) if (crosses(l) && ((vert && l.b == 0) || (!vert && l.a == 0))) pos.push_back({l.c, vert ? l.a : l.b});
+                        for (ll N = 3; N <= 12; N++) {
+                            if (split.count({1, N}) || ls7[tid].count({1, N}) || (ll)pos.size() < N - 2) continue;
+                            ll miss = -1; int nm = 0;
+                            for (ll k = 1; k < N && nm < 2; k++) {
+                                bool f = false;
+                                for (auto& q : pos) if ((LL)q.first * N == (LL)k * q.second) { f = true; break; }
+                                if (!f) { nm++; miss = k; }
+                            }
+                            if (nm == 1 && can_make(Lc, Pc, vert, miss, N)) {
+                                Line c; axis_line(vert, miss, N, c);
+                                auto sq = mkseq(); sq.push_back(c);
+                                ls7[tid][{1, N}] = {d + 1, sq};
+                            }
+                        }
+                    }
+                }
                 if (d < D) next[tid].push_back(mkseq());
+                if (tl_over > 0) { big_children++; child_exact(from_line(m)); }
             }
         }
         for (int t = 0; t < T; t++) {
             for (auto& kv : lc[t]) if (!crease.count(kv.first)) crease[kv.first] = kv.second;
             for (auto& kv : lm[t]) if (!mark.count(kv.first)) mark[kv.first] = kv.second;
             for (auto& kv : ls[t]) if (!split.count(kv.first)) split[kv.first] = kv.second;
+        }
+        for (int t = 0; t < T; t++) {  // one fold deeper: only what is not reachable within d folds
+            for (auto& kv : lc7[t]) if (!crease.count(kv.first) && !crease7.count(kv.first)) crease7[kv.first] = kv.second;
+            for (auto& kv : ls7[t]) if (!split.count(kv.first) && !split7.count(kv.first)) split7[kv.first] = kv.second;
         }
         vector<vector<Line>> nl;
         if (d < D) {
@@ -377,13 +553,14 @@ int main(int argc, char** argv) {
             }
         }
         double secs = chrono::duration<double>(chrono::steady_clock::now() - t0).count();
-        fprintf(stderr, "depth %d: from %zu states, %lld moves, new states %zu, crease targets %zu, marks %zu, overflow %lld, %.1fs\n",
-                d, level.size(), nmoves, nl.size(), crease.size(), mark.size(), (long long)overflow_count, secs);
+        fprintf(stderr, "depth %d: from %zu states, %lld moves, new states %zu, crease targets %zu, marks %zu, overflow %lld (exact redo: %lld parents, %lld children), %.1fs\n",
+                d, level.size(), nmoves, nl.size(), crease.size(), mark.size(), (long long)overflow_count, big_parents, big_children, secs);
         level.swap(nl);
     }
     auto dump = [](const char* tag, map<pair<ll, ll>, Target>& M) {
         for (auto& kv : M) {
             printf("%s %lld/%lld %d", tag, kv.first.first, kv.first.second, kv.second.folds);
+            if (!kv.second.text.empty()) { string t = kv.second.text; while (!t.empty() && t.back() == ' ') t.pop_back(); printf(" %s", t.c_str()); }
             for (auto& l : kv.second.seq) printf(" %lld,%lld,%lld", l.a, l.b, l.c);
             printf("\n");
         }
@@ -391,4 +568,5 @@ int main(int argc, char** argv) {
     dump("crease", crease);
     dump("mark", mark);
     dump("split", split);
+    if (LAST) { dump("crease", crease7); dump("split", split7); fprintf(stderr, "one fold deeper: crease targets %zu, splits %zu\n", crease7.size(), split7.size()); }
 }
