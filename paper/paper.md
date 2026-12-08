@@ -236,7 +236,8 @@ sequences of up to 5 folds (2 h 22 min, 1.4 GB peak after deduplicating children
 recomputing marks from the creases instead of storing them) gives mean counts of 4.63 (crease) and 3.91 (mark);
 98 creases and 172 marks become shorter and none longer. Every fraction with q ≤ 64 now has both a crease and a
 mark within 5 folds without O6; the 14/29 and 12/41 marks drop from 5 folds to 3. All 1,260 sequences are certified at
-60 digits, and the search agrees with the independent checker up to 3 folds for q ≤ 20.
+60 digits, and the search agrees with the independent checker up to 4 folds for q ≤ 20
+(115 targets reached, no disagreement).
 
 ## 9. Related work
 
