@@ -26,6 +26,9 @@ h1 { font-size: 15px; font-weight: 600; letter-spacing: .08em; color: var(--sub)
   background: #fff; color: var(--ink); cursor: pointer; }
 .modes button[aria-pressed="true"] { background: var(--kami); border-color: var(--kami); color: #fff; }
 .modes button small { opacity: .75; margin-left: 6px; }
+.pinch { display: inline-flex; align-items: center; gap: 8px; margin: 14px 0 0; font-size: 15px; cursor: pointer; }
+.pinch input { width: 18px; height: 18px; accent-color: var(--kami); margin: 0; }
+.pinch[hidden] { display: none; }
 .answer { display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; margin: 34px 0 6px; }
 .answer .big { font-size: clamp(56px, 9vw, 96px); font-weight: 800; line-height: 1; color: var(--kami); font-variant-numeric: tabular-nums; }
 .answer .big span { font-size: .38em; font-weight: 700; margin-left: 4px; }
@@ -98,6 +101,7 @@ button:focus-visible { outline: 3px solid var(--fold); outline-offset: 2px; }
 <h1>折り紙の最短手順</h1>
 <p class="q" id="q"></p>
 <div class="modes" id="modes" role="group" aria-label="作るもの"></div>
+<label class="pinch" id="pinchwrap"><input type="checkbox" id="pinch">折ったまま印をつけてもよい</label>
 <div id="answer"></div>
 <ol class="steps" id="steps"></ol>
 
@@ -138,18 +142,21 @@ button:focus-visible { outline: 3px solid var(--fold); outline-offset: 2px; }
 /*DATA*/
 const SHADES = ['#ffffff', '#dbe5f3', '#b7cbe7', '#8faed8', '#5f87c0', '#35609f', '#1d3d6e', '#0f2547'];  // 1..7 folds (index = folds)
 const MODES = [['split', '等分の線を全部'], ['crease', '線を1本だけ'], ['mark', '印をつけるだけ']];
-let st = {mode: 'crease', n: 5, frac: null};
-const DEPTH = m => m === 'mark' ? MAXD : MAXD + (typeof DEEPER !== 'undefined' ? DEEPER : 0);  // creases and divisions were searched one fold deeper
+let st = {mode: 'crease', n: 5, frac: null, pinch: false};
+const HASP = typeof PDATA !== 'undefined';
+const usingP = (m = st.mode) => HASP && st.pinch && m !== 'split';
+const DEPTH = m => (usingP(m) ? PMAXD : MAXD) + (m === 'mark' ? 0 : (typeof DEEPER !== 'undefined' ? DEEPER : 0));  // creases and divisions were searched one fold deeper
 
 function parseHash() {
-  const m = location.hash.match(/^#(split|crease|mark)\/(\d+)(?:-(\d+))?$/);
+  const m = location.hash.match(/^#(split|crease|mark)\/(\d+)(?:-(\d+))?(\/p)?$/);
   if (m) {
     st.mode = m[1];
+    st.pinch = HASP && !!m[4];
     if (m[3]) { st.frac = [+m[2], +m[3]]; } else { st.n = +m[2]; st.frac = null; }
   }
 }
 function key() { return st.frac ? st.frac[0] + '/' + st.frac[1] : '1/' + st.n; }
-function entry(mode, k) { return (DATA[mode] || {})[k]; }
+function entry(mode, k) { return ((usingP(mode) ? PDATA : DATA)[mode] || {})[k]; }
 function clip(l) {
   const [a, b, c] = l, P = [];
   const add = (x, y) => { if (x >= -1e-9 && x <= 1 + 1e-9 && y >= -1e-9 && y <= 1 + 1e-9 && !P.some(p => Math.abs(p[0] - x) + Math.abs(p[1] - y) < 1e-9)) P.push([x, y]); };
@@ -162,11 +169,22 @@ function seg(l, cls) {
   const p = clip(l); if (p.length < 2) return '';
   return `<line x1="${X(p[0][0])}" y1="${Y(p[0][1])}" x2="${X(p[1][0])}" y2="${Y(p[1][1])}" ${cls}/>`;
 }
+function flap(l) {  // the smaller part, reflected over the crease (its back shows)
+  const n = Math.hypot(l[0], l[1]), a = l[0] / n, b = l[1] / n, c = l[2] / n;
+  const sq = [[0, 0], [1, 0], [1, 1], [0, 1]], d = p => a * p[0] + b * p[1] - c;
+  const half = sgn => { const o = []; for (let k = 0; k < 4; k++) { const p = sq[k], q = sq[(k + 1) % 4], dp = sgn * d(p), dq = sgn * d(q);
+    if (dp >= 0) o.push(p); if ((dp >= 0) !== (dq >= 0)) { const t = dp / (dp - dq); o.push([p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]); } } return o; };
+  const area = P => Math.abs(P.reduce((s, p, k) => s + p[0] * P[(k + 1) % P.length][1] - P[(k + 1) % P.length][0] * p[1], 0)) / 2;
+  const A = half(1), B = half(-1), m = area(A) <= area(B) ? A : B;
+  const r = m.map(p => { const t = d(p); return [p[0] - 2 * t * a, p[1] - 2 * t * b]; });
+  return `<polygon points="${r.map(p => X(p[0]) + ',' + Y(p[1])).join(' ')}" fill="var(--back)" fill-opacity=".9" stroke="var(--kami-crease)" stroke-width=".8"/>`;
+}
 function diagram(e, i, mode = st.mode, uid = '') {
   const s = e.steps, last = i === s.length - 1;
   let g = `<svg viewBox="-8 -8 116 116" role="img" aria-label="${i + 1}回目の折り"><defs><marker id="ah${uid}${i}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${'#f2b134'}"/></marker></defs>`;
   g += `<rect x="0" y="0" width="100" height="100" fill="var(--kami)"/>`;
   for (let j = 0; j < i; j++) g += seg(s[j].l, 'stroke="var(--kami-crease)" stroke-width="0.9"');
+  if (s[i].pinch && s[i].pinch.length) g += flap(s[i].l);  // the fold is held while pinching: show the folded flap
   const target = last && mode !== 'mark';
   g += seg(s[i].l, target ? 'stroke="var(--fold)" stroke-width="2.2"' : 'stroke="var(--fold)" stroke-width="1.6" stroke-dasharray="4 3"');
   if (mode === 'split' && last) for (let j = 0; j < i; j++) { const l = s[j].l; if (Math.abs(l[0]) < 1e-12 || Math.abs(l[1]) < 1e-12) g += seg(l, 'stroke="var(--fold)" stroke-width="1.4"'); }
@@ -181,6 +199,7 @@ function diagram(e, i, mode = st.mode, uid = '') {
     const lx = Math.min(Math.max(x * 100, 6), 94), ly = Math.min(Math.max((1 - y) * 100, 6), 94);
     g += `<circle cx="${X(x)}" cy="${Y(y)}" r="2" fill="#fff"/><text x="${lx + (x > .5 ? -5 : 5)}" y="${ly + (y > .5 ? 8 : -4)}" font-size="8" font-weight="700" fill="#fff" text-anchor="middle">${n}</text>`;
   }
+  for (let j = 0; j <= i; j++) for (const p of s[j].pinch || []) g += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="${j === i ? 2.6 : 1.8}" fill="${j === i ? 'var(--fold)' : 'var(--kami-crease)'}" stroke="var(--kami)" stroke-width=".6"/>`;
   if (last && mode === 'mark' && e.mark) g += `<circle cx="${X(e.mark[0])}" cy="${Y(e.mark[1])}" r="4" fill="none" stroke="var(--fold)" stroke-width="2"/>`;
   return g + '</svg>';
 }
@@ -207,6 +226,10 @@ function render() {
     b.onclick = () => st.frac ? goFrac(m, st.frac) : go(m, st.n);
     modes.appendChild(b);
   }
+  const pw = document.getElementById('pinchwrap'), pc = document.getElementById('pinch');
+  pw.hidden = !HASP || st.mode === 'split';
+  pc.checked = st.pinch;
+  pc.onchange = () => { st.pinch = pc.checked; st.frac ? goFrac(st.mode, st.frac) : go(st.mode, st.n); };
   const ans = document.getElementById('answer'), ol = document.getElementById('steps');
   if (!e) {
     ans.innerHTML = `<div class="none">${DEPTH(st.mode)}回までのすべての折り方を調べましたが、${DEPTH(st.mode)}回以内では折れませんでした。ほかの作り方を選んでください。</div>`;
@@ -218,8 +241,9 @@ function render() {
   renderGrid();
 }
 function nav(h) { if (location.hash !== '#' + h) history.pushState(null, '', '#' + h); parseHash(); render(); }
-function go(mode, n) { nav(`${mode}/${n}`); }
-function goFrac(mode, f) { nav(`${mode}/${f[0]}-${f[1]}`); }
+const P_ = m => HASP && st.pinch && m !== 'split' ? '/p' : '';
+function go(mode, n) { nav(`${mode}/${n}${P_(mode)}`); }
+function goFrac(mode, f) { nav(`${mode}/${f[0]}-${f[1]}${P_(mode)}`); }
 function renderGrid() {
   const m = st.mode === 'mark' ? 'mark' : 'crease';
   document.getElementById('tablenote').textContent = m === 'mark'

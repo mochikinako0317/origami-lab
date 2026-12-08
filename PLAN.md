@@ -94,3 +94,8 @@
 - 論文草稿 paper/paper.md と図（paper/figures.py）。GitHub: https://github.com/mochikinako0317/origami-lab
 - ページ再公開（version 1796702578-4e0e）。
 - 次の候補: 7 回の全探索は状態数（6 回の格納で約 2〜3 億）とメモリの点で現状の 15 GB では難しい。v2 の 6 回も同様。
+
+## 進捗 2026-12-08 夜（v3: 折ったままの印）
+- src/pinch.cpp、tools/certify_pinch.py、tools/pinch_check.py、tools/describe_pinch.py。結果 results/pinch5*.txt、desc_pinch.json。ページに「折ったまま印をつけてもよい」（PINCH=results/desc_pinch.json で build_web）。
+- 等分（SPLIT=1 LAST=1、5+1 回）: 3→4、4→3、6→6。results/pinch_split6.txt（未認証: certify_pinch で確認する）。
+- 再開: pinch_check の許容誤差 1e-10 で 630 個の 4 回照合を再実行（約 45 分）→ 0 件なら REPORT/paper を「一致」に更新。ページ再公開（artifact 81f61253…、base 1796702578-4e0e）は未実施。

@@ -4,6 +4,7 @@ set -e
 G=${GMP:-$HOME/.local/opt/gmp}
 g++ -O2 -march=native -fopenmp -std=c++17 -I$G/include -o src/search src/search.cpp -L$G/lib -Wl,-rpath,$G/lib -lgmpxx -lgmp
 g++ -O2 -march=native -fopenmp -std=c++17 -o src/alg src/alg.cpp
+g++ -O2 -march=native -fopenmp -std=c++17 -o src/pinch src/pinch.cpp
 g++ -O2 -march=native -fopenmp -std=c++17 -o bench/nearest bench/nearest.cpp
 # ReferenceFinder benchmark (optional): git clone https://github.com/bugfolder/ReferenceFinder.git ext/rf-orig
 S=ext/rf-orig/source

@@ -206,17 +206,40 @@ Average number of folds to get within ε (targets not reached are counted as 7 f
 - Caveats: we compare marks only (ReferenceFinder also finds line references); rank ≤ 6 against ≤ 5 folds;
   ReferenceFinder is far faster for a single query, and was designed for a different trade-off.
 
-## 8. Related work
+## 8. Pinch marks made in the folded state
+
+Practical folders also mark points while a fold is held: Haga's 1/3 comes from folding a corner to the midpoint of
+the opposite edge and pinching where the folded edge crosses a side. We extend the model (`src/pinch.cpp`): each
+fold still adds its crease, and in addition, wherever the reflected moving part of a paper edge crosses the
+stationary part of an edge at x, both x and its preimage r(x) are marked (both layers are pinched together). These
+marks become usable points. Folding the other side yields exactly the same pair {x, r(x)}, so no side choice is
+needed. Pinches against existing creases are not modelled.
+
+With pinch marks disabled the engine reproduces the exact v1 counts (≤ 4 folds, all 630 fractions). Every sequence
+is replayed at 60 digits with independently recomputed pinch marks (1,260 sequences, none failing), and an
+independent float64 search that finds pinch marks by polygon clipping agrees up to 4 folds (q ≤ 20; for all 630
+fractions the only disagreement at a 1e-8 matching tolerance was a checker-side near miss 4.7e-9 from 2/59).
+
+| O1–O5, O7; 630 fractions p/q, q ≤ 64 | mean folds, crease | mean folds, mark | creases needing 6 folds |
+|---|---|---|---|
+| unfolded state only (v1) | 5.20 | 4.65 | 204 |
+| with pinch marks | 4.79 | 4.19 | 19 |
+
+No count increases; 259 creases and 290 marks become shorter. The 1/3 mark takes 2 folds (Haga's first theorem)
+and 1/7, 1/11, 1/15 marks take 3 (v1: 4). Marks for 5/21, 1/42, 5/42, 13/42 and 11/60 drop from 5 folds to 3.
+Every fraction with q ≤ 64 has a crease within 6 folds and a mark within 5.
+
+## 9. Related work
 
 Huzita's and Justin's operations and Hatori's seventh; Alperin and Lang's analysis of one-fold axioms; Lang's
 essay *Origami and Geometric Constructions* and ReferenceFinder; Messer's cube root of 2; heptagon constructions by
 Geretschläger and others; a recent search for heptagon fold sequences (arXiv:2608.13592) without minimality claims.
 We are not aware of an exhaustive, certified computation of minimal fold counts.
 
-## 9. Limitations
+## 10. Limitations
 
-- Minimality holds within the model: one crease per fold, unfolded state only, no multi-fold or layered
-  operations, no folded-state points.
+- Minimality holds within the model: one crease per fold, no multi-fold or layered operations; folded-state
+  points only as the edge-edge pinch marks of Section 8.
 - v2 uses long double with a 2⁻³⁶ deduplication grid; distinct states closer than that would merge. Every reported
   sequence is certified, but a missed shorter sequence is not excluded by certification alone; the independent
   float64 search agrees up to 3 folds. Rerunning with a coarser (2⁻³⁰, tolerance 10⁻⁹) and a finer (2⁻⁴², 10⁻¹³)

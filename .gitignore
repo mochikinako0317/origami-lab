@@ -14,3 +14,5 @@ src/alg
 src/alg_dev
 results/*.bin
 src/alg_*
+src/pinch
+src/pinch_*
