@@ -38,7 +38,7 @@ if len(sys.argv) > 4:
     if len(sys.argv) > 8:  # algebraic targets: describe_alg targets output + target values
         A = json.load(open(sys.argv[7]))
         vals = {ln.split()[0]: float(ln.split()[2]) for ln in open(sys.argv[8])}
-        foot_alg = ('　分数にならない長さと角度も、同じ7種類の折り方で、紙の上に乗る動きだけを使って5回まで調べ尽くした結果です'
+        foot_alg = ('　分数にならない長さと角度も、同じ7種類の折り方で、紙の上に乗る動きだけを使って5回まで（辺と平行な線は6回まで）調べ尽くした結果です'
                     '（見えない点を動かすことも許しています）。手順は 60 桁の計算で再生して確かめています。')
         extra += 'const ALG = ' + json.dumps(rnd(A), ensure_ascii=False, separators=(',', ':')) + ';\nconst ALGV = ' + json.dumps({k: vals[k] for k in A}) + ';\n'
     foot += foot_alg if len(sys.argv) > 8 else ''

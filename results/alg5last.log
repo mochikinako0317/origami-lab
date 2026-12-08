@@ -2,3 +2,27 @@ depth 1: from 1 states, 4 moves, new states 2, 0.1s
 depth 2: from 2 states, 40 moves, new states 12, 0.2s
 depth 3: from 12 states, 1113 moves, new states 804, 0.3s
 depth 4: from 804 states, 347134 moves, new states 286575, 10.2s
+depth 5: from 286575 states, 447561660 moves, new states 0, 4770.8s
+	Command being timed: "./src/alg 5 0x7F results/targets.txt"
+	User time (seconds): 20992.60
+	System time (seconds): 89.83
+	Percent of CPU this job got: 441%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:19:35
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 207848
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 1
+	Minor (reclaiming a frame) page faults: 52315
+	Voluntary context switches: 1123
+	Involuntary context switches: 2745342
+	Swaps: 0
+	File system inputs: 40
+	File system outputs: 88
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
