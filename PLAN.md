@@ -84,3 +84,13 @@
   `python3 tools/build_web.py DESC.json MAXD 40 bench/lattice5rf_desc.json 5 bench/vs_random.json bench/alg5_desc.json results/targets.txt`
 - 折り方の制限（5 回＋1、分母 ≤ 64）: results/d5_ops*.txt。印が 5 回で届く数: 全部 630、O1–O4 602、O1–O5 626、O1–O4+O7 621、O2 のみ 212。
 - 残り: d6 の完了 → verify/analyze/describe(MAXD 6) → ページ再構築 → e2e → 公開 → REPORT の v1 結果。
+
+## 進捗 2026-12-08 夕方
+- d6（6 回全探索＋線・等分は 7 回）完了: 5 時間 26 分。verify.py で 314,190 件すべて合格（40 分）、bfs_check 4 回まで一致。results/d6.txt.gz。
+- 等分の最少: 3→5、4→3、5・6・8→7、7 と 9 以上は ≥ 8。
+- 線の比較（ReferenceFinder の線の参照）: bench/lines5rf.txt、bench/lines_stats.py。4,998/5,000 認証。
+- 接する O5/O6 の重解で既存の線と 1e-10 ずれた折り線を新しい線と数えていた → 1e-8 以内は同じ線として捨てる（結果は不変を確認）。
+- 重複除去の格子の頑健性（ALG_GRIDBITS/ALG_TOL）: 最少回数は不変。
+- 論文草稿 paper/paper.md と図（paper/figures.py）。GitHub: https://github.com/mochikinako0317/origami-lab
+- ページ再公開（version 1796702578-4e0e）。
+- 次の候補: 7 回の全探索は状態数（6 回の格納で約 2〜3 億）とメモリの点で現状の 15 GB では難しい。v2 の 6 回も同様。
