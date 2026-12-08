@@ -1,3 +1,5 @@
 depth 1: 4 states
 depth 2: 66 states
 depth 3: 4598 states
+depth 4: 0 states
+571 targets reached within 4 folds; mismatches: 0 []

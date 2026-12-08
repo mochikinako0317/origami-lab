@@ -217,8 +217,9 @@ needed. Pinches against existing creases are not modelled.
 
 With pinch marks disabled the engine reproduces the exact v1 counts (≤ 4 folds, all 630 fractions). Every sequence
 is replayed at 60 digits with independently recomputed pinch marks (1,260 sequences, none failing), and an
-independent float64 search that finds pinch marks by polygon clipping agrees up to 4 folds (q ≤ 20; for all 630
-fractions the only disagreement at a 1e-8 matching tolerance was a checker-side near miss 4.7e-9 from 2/59).
+independent float64 search that finds pinch marks by polygon clipping agrees up to 4 folds for all 630 fractions
+(571 targets reached, no disagreement at a 1e-10 matching tolerance; at 1e-8 one checker-side near miss, 4.7e-9 from
+2/59, had slipped through).
 
 | O1–O5, O7; 630 fractions p/q, q ≤ 64 | mean folds, crease | mean folds, mark | creases needing 6 folds |
 |---|---|---|---|
