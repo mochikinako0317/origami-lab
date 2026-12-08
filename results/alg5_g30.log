@@ -1,0 +1,5 @@
+depth 1: from 1 states, 4 moves, new states 2, 0.1s
+depth 2: from 2 states, 40 moves, new states 12, 0.1s
+depth 3: from 12 states, 1114 moves, new states 804, 0.2s
+depth 4: from 804 states, 346330 moves, new states 285720, 9.7s
+depth 5: from 285720 states, 445518911 moves, new states 0, 1390.9s

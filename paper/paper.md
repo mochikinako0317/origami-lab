@@ -193,5 +193,7 @@ We are not aware of an exhaustive, certified computation of minimal fold counts.
   operations, no folded-state points.
 - v2 uses long double with a 2⁻³⁶ deduplication grid; distinct states closer than that would merge. Every reported
   sequence is certified, but a missed shorter sequence is not excluded by certification alone; the independent
-  float64 search agrees up to 3 folds.
+  float64 search agrees up to 3 folds. Rerunning with a coarser (2⁻³⁰, tolerance 10⁻⁹) and a finer (2⁻⁴², 10⁻¹³)
+  grid changes the number of 4-fold states by about 0.3% (285,720 / 286,568 / 286,650) but leaves every
+  minimal count of the 91 targets unchanged at 5 folds.
 - The search depth is 5–6 folds (one more for edge-parallel creases); counts above that are lower bounds.

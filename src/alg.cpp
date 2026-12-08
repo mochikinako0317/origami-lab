@@ -11,8 +11,8 @@
 #include <omp.h>
 using namespace std;
 typedef long double R;
-static const R TOL = 1e-11L;         // geometric tolerance
-static const R GRID = 68719476736.0L;  // 2^36 for hashing
+static R TOL = 1e-11L;         // geometric tolerance (env ALG_TOL)
+static R GRID = 68719476736.0L;  // 2^36 for hashing (env ALG_GRIDBITS)
 static int OPS = 0x7F;
 
 struct Ln { R a, b, c; };  // a x + b y = c, a^2 + b^2 = 1, direction normalised (b > 0 or b == 0, a > 0)
@@ -344,6 +344,8 @@ int main(int argc, char** argv) {
     PBK.assign(PB_N * PB_N, {});
     for (int i = 0; i < NP; i++) PBK[min(PB_N - 1, (int)(PTF[i].y * 2 * PB_N)) * PB_N + min(PB_N - 1, (int)(PTF[i].x * 2 * PB_N))].push_back(i);
     vector<vector<PBest>> pbest(NP, vector<PBest>(D + 1));
+    if (getenv("ALG_TOL")) TOL = strtold(getenv("ALG_TOL"), nullptr);
+    if (getenv("ALG_GRIDBITS")) GRID = ldexpl(1.0L, atoi(getenv("ALG_GRIDBITS")));
     const char* gridout = getenv("GRID");
     RFRULES = getenv("RFRULES") != nullptr;
     if (gridout) { GALL.assign((size_t)GN * GN, 255); GANG.assign((size_t)GN * GN, 255); }
