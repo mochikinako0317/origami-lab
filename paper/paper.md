@@ -114,25 +114,33 @@ come from a bucketed nearest-point scan that keeps the actual sequence.
 
 ## 5. Results: rational targets
 
+Depth 6 (all states) plus one fold deeper for edge-parallel creases and divisions: 727.7 million moves from 1.45
+million states at the last level; 448 million 128-bit overflows, handled by redoing 15,053 parent states in GMP;
+5 h 26 min on 20 threads, 1.8 GB. Reached: 79,390 crease positions (80,092 with 7 folds) and 154,703 mark positions
+with denominator ≤ 1024.
+
 Minimal folds for 1/n (O1–O5, O7, physical constraint):
 
 | n | crease 1/n | mark 1/n | all creases k/n |
 |---|---|---|---|
 | 3 | 4 | 3 | 5 |
 | 4 | 2 | 2 | 3 |
-| 5 | 4 | 3 | ≥6 |
-| 7 | 5 | 4 | ≥6 |
-| 8 | 3 | 2 | ≥6 |
-| 9 | 5 | 4 | ≥6 |
-| 16 | 3 | 3 | ≥6 |
+| 5 | 4 | 3 | 7 |
+| 6 | 4 | 3 | 7 |
+| 7 | 5 | 4 | ≥ 8 |
+| 8 | 3 | 2 | 7 |
+| 9 | 5 | 4 | ≥ 8 |
+| 16 | 3 | 3 | ≥ 8 |
 
-- Every mark p/q with q ≤ 64 is reachable within 5 folds.
+- Every fraction p/q with q ≤ 64 (630 in lowest terms, up to symmetry) has a mark within 5 folds and a crease
+  within 6.
 - The binary method is not minimal: crease 1/16 in 3 folds (binary: 4), 1/32 in 4 (5), 1/64 in 4 (6); 28 dyadic
   fractions with denominator ≤ 64 beat the binary count.
+- Most minimal sequences use a point-to-line fold: O5 or O7 appears in 509 of 630 minimal creases and 426 of 630
+  minimal marks.
 - Restricting operations (marks, q ≤ 64, within 5 folds): all operations 630; O1–O5 626; O1–O4 with O7 621;
   O1–O4 602; O2 only 212.
-
-*[Depth-6 results and 7-fold creases and divisions to be added when the run completes.]*
+- All 314,190 reported sequences are replayed in exact fractions by `tools/verify.py`.
 
 ## 6. Results: algebraic targets (all operations, ≤ 5 folds; edge-parallel creases ≤ 6)
 

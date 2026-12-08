@@ -63,7 +63,7 @@ npm install && node tools/e2e.mjs                        # web/dist/index.html �
 - `REPORT.md` — 目的、先行研究との違い、モデル、方法、検証、結果。
 - `paper/paper.md` — 英語の論文草稿（図は `paper/figures.py`）。
 - `PLAN.md` — 開発の記録。
-- `results/` — 探索の出力（大きな格子ファイルは含まない）。`bench/` — ReferenceFinder との比較。
+- `results/` — 探索の出力（6 回の全結果は `results/d6.txt.gz`、大きな格子ファイルは含まない）。`bench/` — ReferenceFinder との比較。
 
 ## 作成について
 この研究は、Claude Code（Anthropic の Claude）が自律的に設計・実装・検証しました。

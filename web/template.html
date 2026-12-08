@@ -95,7 +95,7 @@ button:focus-visible { outline: 3px solid var(--fold); outline-offset: 2px; }
 </head>
 <body>
 <main>
-<h1>紙を等分する最短の折り方</h1>
+<h1>折り紙の最短手順</h1>
 <p class="q" id="q"></p>
 <div class="modes" id="modes" role="group" aria-label="作るもの"></div>
 <div id="answer"></div>
@@ -136,9 +136,10 @@ button:focus-visible { outline: 3px solid var(--fold); outline-offset: 2px; }
 </main>
 <script>
 /*DATA*/
-const SHADES = ['#ffffff', '#dbe5f3', '#b7cbe7', '#8faed8', '#5f87c0', '#35609f', '#1d3d6e'];  // 1..6 folds (index = folds)
+const SHADES = ['#ffffff', '#dbe5f3', '#b7cbe7', '#8faed8', '#5f87c0', '#35609f', '#1d3d6e', '#0f2547'];  // 1..7 folds (index = folds)
 const MODES = [['split', '等分の線を全部'], ['crease', '線を1本だけ'], ['mark', '印をつけるだけ']];
 let st = {mode: 'crease', n: 5, frac: null};
+const DEPTH = m => m === 'mark' ? MAXD : MAXD + (typeof DEEPER !== 'undefined' ? DEEPER : 0);  // creases and divisions were searched one fold deeper
 
 function parseHash() {
   const m = location.hash.match(/^#(split|crease|mark)\/(\d+)(?:-(\d+))?$/);
@@ -202,16 +203,16 @@ function render() {
     const ee = entry(m, k);
     const b = document.createElement('button');
     b.setAttribute('aria-pressed', m === st.mode);
-    b.innerHTML = (st.frac ? label.replace('等分の', '') : label) + `<small>${ee ? ee.n + '回' : MAXD + 1 + '回以上'}</small>`;
+    b.innerHTML = (st.frac ? label.replace('等分の', '') : label) + `<small>${ee ? ee.n + '回' : DEPTH(m) + 1 + '回以上'}</small>`;
     b.onclick = () => st.frac ? goFrac(m, st.frac) : go(m, st.n);
     modes.appendChild(b);
   }
   const ans = document.getElementById('answer'), ol = document.getElementById('steps');
   if (!e) {
-    ans.innerHTML = `<div class="none">${MAXD}回までのすべての折り方を調べましたが、${MAXD}回以内では折れませんでした。ほかの作り方を選んでください。</div>`;
+    ans.innerHTML = `<div class="none">${DEPTH(st.mode)}回までのすべての折り方を調べましたが、${DEPTH(st.mode)}回以内では折れませんでした。ほかの作り方を選んでください。</div>`;
     ol.innerHTML = '';
   } else {
-    ans.innerHTML = `<div class="answer"><div class="big">${e.n}<span>回</span></div><p>${e.n - 1}回以下で折る方法はありません。${MAXD}回までのすべての折り方を計算機で調べて確かめました。</p></div>`;
+    ans.innerHTML = `<div class="answer"><div class="big">${e.n}<span>回</span></div><p>${e.n - 1}回以下で折る方法はありません。${DEPTH(st.mode)}回までのすべての折り方を計算機で調べて確かめました。</p></div>`;
     ol.innerHTML = e.steps.map((s, i) => `<li class="${i === e.steps.length - 1 ? 'final' : ''}"><div class="no">${i + 1}</div>${diagram(e, i)}<p>${s.text}</p>${i === e.steps.length - 1 ? `<p class="res">${e.result}</p>` : ''}</li>`).join('');
   }
   renderGrid();
@@ -231,15 +232,15 @@ function renderGrid() {
       if (gcd(p, qd) !== 1) { h += `<button disabled style="background:transparent" aria-hidden="true"></button>`; continue; }
       const e = entry(m, p + '/' + qd), n = e ? e.n : 0;
       const sel = st.frac && st.frac[0] === p && st.frac[1] === qd || !st.frac && p === 1 && qd === st.n;
-      h += `<button class="${sel ? 'sel' : ''}" data-p="${p}" data-q="${qd}" title="${p}/${qd}：${e ? n + '回' : MAXD + 1 + '回以上'}" style="background:${e ? SHADES[n] : 'transparent'};color:${n >= 4 ? '#fff' : 'var(--ink)'};${e ? '' : 'border:1px dashed var(--rule);'}">${e ? n : ''}</button>`;
+      h += `<button class="${sel ? 'sel' : ''}" data-p="${p}" data-q="${qd}" title="${p}/${qd}：${e ? n + '回' : DEPTH(m) + 1 + '回以上'}" style="background:${e ? SHADES[n] : 'transparent'};color:${n >= 4 ? '#fff' : 'var(--ink)'};${e ? '' : 'border:1px dashed var(--rule);'}">${e ? n : ''}</button>`;
     }
     h += '</div>';
   }
   const grid = document.getElementById('grid');
   grid.innerHTML = h;
   grid.querySelectorAll('button[data-p]').forEach(b => b.onclick = () => goFrac(m, [+b.dataset.p, +b.dataset.q]));
-  document.getElementById('legend').innerHTML = [1, 2, 3, 4, 5, 6].filter(n => n <= MAXD).map(n => `<span><i style="background:${SHADES[n]};${n === 1 ? 'border:1px solid var(--rule)' : ''}"></i>${n}回</span>`).join('') +
-    `<span><i style="border:1px dashed var(--rule)"></i>${MAXD + 1}回以上</span>`;
+  document.getElementById('legend').innerHTML = [1, 2, 3, 4, 5, 6, 7].filter(n => n <= DEPTH(m)).map(n => `<span><i style="background:${SHADES[n]};${n === 1 ? 'border:1px solid var(--rule)' : ''}"></i>${n}回</span>`).join('') +
+    `<span><i style="border:1px dashed var(--rule)"></i>${DEPTH(m) + 1}回以上</span>`;
 }
 function gcd(a, b) { return b ? gcd(b, a % b) : a; }
 document.getElementById('foot').innerHTML = FOOT;
