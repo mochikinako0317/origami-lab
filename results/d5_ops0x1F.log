@@ -1,0 +1,6 @@
+depth 1: from 1 states, 4 moves, new states 2, crease targets 1, marks 1, overflow 0 (exact redo: 0 parents, 0 children), 0.1s
+depth 2: from 2 states, 20 moves, new states 7, crease targets 2, marks 4, overflow 0 (exact redo: 0 parents, 0 children), 0.2s
+depth 3: from 7 states, 192 moves, new states 113, crease targets 8, marks 39, overflow 0 (exact redo: 0 parents, 0 children), 0.4s
+depth 4: from 113 states, 9570 moves, new states 6460, crease targets 123, marks 779, overflow 0 (exact redo: 0 parents, 0 children), 0.9s
+depth 5: from 6460 states, 1222457 moves, new states 0, crease targets 3197, marks 16164, overflow 119834 (exact redo: 0 parents, 8612 children), 38.5s
+one fold deeper: crease targets 63450, splits 0

@@ -74,3 +74,13 @@
   - 理由: RF の rank は線ごとに祖先を数え直す（木）。実際の紙では折り線を使い回せる（DAG）。加えて全数え上げ。
   - 点の手順は PTS=… PTSOUT=… で出し、`certify.py … points rf` で RF 規則も含めて 60 桁で確かめる（20 件合格）。
 - 実行中: `RFRULES=1 GRID=results/grid5rf.bin ./src/alg 5 …`、`./src/search 6 1024 0x7F last`。
+
+## 進捗 2026-12-08 午後
+- 点の目標: PTS/PTSOUT（4 回目以降は近くのバケットだけ調べる。半径を超えたら警告）。乱数 1000 点・格子 1,326 点の 5 回までの手順 11,630 件を `certify.py … points rf` で認証。
+- O6 の重解（接する場合）は long double で 1e-10 しか合わない → certify はその手と以降を 1e-8 で照合し、60 桁の正確な線で再生。
+- ReferenceFinder 比較の最終値（乱数 1000 点、全点手順つき）: bench/vs_random.json、REPORT の表。
+- 代数的な目標: results/alg5last.txt（LAST=1 で辺に平行な線を 6 回まで）。立方根・七角形の線は 6 回。
+- ページ: 好きな点（格子 5 回、RF 規則）、分数にならない長さと角度、RF との比較グラフを追加。build:
+  `python3 tools/build_web.py DESC.json MAXD 40 bench/lattice5rf_desc.json 5 bench/vs_random.json bench/alg5_desc.json results/targets.txt`
+- 折り方の制限（5 回＋1、分母 ≤ 64）: results/d5_ops*.txt。印が 5 回で届く数: 全部 630、O1–O4 602、O1–O5 626、O1–O4+O7 621、O2 のみ 212。
+- 残り: d6 の完了 → verify/analyze/describe(MAXD 6) → ページ再構築 → e2e → 公開 → REPORT の v1 結果。
