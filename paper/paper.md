@@ -168,6 +168,16 @@ Median error over 1000 uniform random targets:
 | ReferenceFinder | 0.227 | 0.130 | 5.25e-2 | 1.46e-2 | 4.75e-3 | 1.35e-3 |
 | exhaustive, RF rules | 0.227 | 0.092 | 1.22e-2 | 6.8e-4 | 1.96e-5 | — |
 
+![Median error against folds](fig_rf_comparison.png)
+
+*Figure 1. Median error of the best reference with at most k folds (ReferenceFinder: rank ≤ k), for marks and for
+lines, on the same targets. Both searches follow ReferenceFinder's rules.*
+
+![Folds needed over the square](fig_coverage.png)
+
+*Figure 2. Fewest folds that bring a mark within ε of each point, under ReferenceFinder's rules (each pixel shows
+the worst case inside it; the shares in the titles are by area).*
+
 Average number of folds to get within ε (targets not reached are counted as 7 for RF and 6 for ours):
 
 | ε | 0.01 | 0.005 | 0.002 | 0.001 | 0.0005 |

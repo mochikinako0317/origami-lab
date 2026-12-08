@@ -11,6 +11,8 @@ independent code. Under ReferenceFinder's own rules, the search reaches a median
 while ReferenceFinder needs rank 6 to reach 1.35×10⁻³ on the same 1000 random targets — because a crease, once made,
 can be reused, and the search is exhaustive instead of capped. Details: `REPORT.md` (Japanese).
 
+![ReferenceFinder との比較](paper/fig_rf_comparison.png)
+
 ## 主な結果
 - **2進法は最少ではない**: 1/16 の線は 3 回、1/32・1/64 は 4 回で折れる。
 - **O6（2つの点を2本の線に同時に乗せる）で有理数も短くなる**: 1/9 の線は 5 回 → 3 回。
@@ -59,6 +61,7 @@ npm install && node tools/e2e.mjs                        # web/dist/index.html �
 
 ## ファイル
 - `REPORT.md` — 目的、先行研究との違い、モデル、方法、検証、結果。
+- `paper/paper.md` — 英語の論文草稿（図は `paper/figures.py`）。
 - `PLAN.md` — 開発の記録。
 - `results/` — 探索の出力（大きな格子ファイルは含まない）。`bench/` — ReferenceFinder との比較。
 
