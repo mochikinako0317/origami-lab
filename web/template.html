@@ -144,7 +144,7 @@ const SHADES = ['#ffffff', '#dbe5f3', '#b7cbe7', '#8faed8', '#5f87c0', '#35609f'
 const MODES = [['split', '等分の線を全部'], ['crease', '線を1本だけ'], ['mark', '印をつけるだけ']];
 let st = {mode: 'crease', n: 5, frac: null, pinch: false};
 const HASP = typeof PDATA !== 'undefined';
-const usingP = (m = st.mode) => HASP && st.pinch && m !== 'split';
+const usingP = (m = st.mode) => HASP && st.pinch;
 const DEPTH = m => (usingP(m) ? PMAXD : MAXD) + (m === 'mark' ? 0 : (typeof DEEPER !== 'undefined' ? DEEPER : 0));  // creases and divisions were searched one fold deeper
 
 function parseHash() {
@@ -227,7 +227,7 @@ function render() {
     modes.appendChild(b);
   }
   const pw = document.getElementById('pinchwrap'), pc = document.getElementById('pinch');
-  pw.hidden = !HASP || st.mode === 'split';
+  pw.hidden = !HASP;
   pc.checked = st.pinch;
   pc.onchange = () => { st.pinch = pc.checked; st.frac ? goFrac(st.mode, st.frac) : go(st.mode, st.n); };
   const ans = document.getElementById('answer'), ol = document.getElementById('steps');
@@ -241,7 +241,7 @@ function render() {
   renderGrid();
 }
 function nav(h) { if (location.hash !== '#' + h) history.pushState(null, '', '#' + h); parseHash(); render(); }
-const P_ = m => HASP && st.pinch && m !== 'split' ? '/p' : '';
+const P_ = m => HASP && st.pinch ? '/p' : '';
 function go(mode, n) { nav(`${mode}/${n}${P_(mode)}`); }
 function goFrac(mode, f) { nav(`${mode}/${f[0]}-${f[1]}${P_(mode)}`); }
 function renderGrid() {

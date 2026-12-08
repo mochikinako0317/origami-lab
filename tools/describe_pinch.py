@@ -75,6 +75,8 @@ def describe_pinch(steps, final_mark=None):
     # a named point that is a pinch mark on an edge reads better as "the mark at 5/6 of the bottom edge"
     allm = [p for i in range(len(out)) for p in (pinch(Lf[4 + i], sides[i]) if sides[i] else [])]
     for x, y, nm, born in labels:
+        if any(abs(float(q[0]) - x) < 1e-9 and abs(float(q[1]) - y) < 1e-9 for q in _points(Lf[:4 + born])):
+            continue  # already where lines cross when first used: keep its letter
         for p in allm:
             if abs(float(p[0]) - x) < 1e-9 and abs(float(p[1]) - y) < 1e-9:
                 en, v = edge_name(p)
@@ -91,6 +93,8 @@ def finish(name, slot, f):
     t = Fraction(name)
     L, marks, err = replay_pinch(f[4:])
     c, n = L[-1], int(f[3])
+    if slot == 'split':
+        return f'これで {t.denominator} 等分の折り線がそろった', None
     if slot == 'crease':
         v = c[2] / c[0] if fabs(c[1]) < mpf('1e-30') else c[2] / c[1]
         side = '左の辺' if fabs(c[1]) < mpf('1e-30') else '下の辺'
@@ -108,7 +112,7 @@ def finish(name, slot, f):
 
 
 if __name__ == '__main__':
-    res = {'crease': {}, 'mark': {}}
+    res = {'crease': {}, 'mark': {}, 'split': {}}
     maxden = int(sys.argv[4]) if len(sys.argv) > 4 and sys.argv[4].isdigit() else 10 ** 9
     want = set(a for a in sys.argv[4:] if not a.isdigit())
     for ln in open(sys.argv[2]):
