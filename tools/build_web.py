@@ -47,8 +47,8 @@ if len(sys.argv) > 4:
              + 'const VS = ' + json.dumps(vs) + ';\n')
 if os.environ.get('PINCH'):  # v3 sequences (tools/describe_pinch.py output) and their search depth
     extra += 'const PDATA = ' + json.dumps(rnd(json.load(open(os.environ['PINCH']))), ensure_ascii=False, separators=(',', ':')) + f";\nconst PMAXD = {int(os.environ.get('PMAXD', '5'))};\n"
-    foot += ('　「折ったまま印をつけてもよい」では、折ったまま、折り返した縁が紙の縁と交わる所をつまんでつけた印（芳賀の定理の点）も使えるものとして、'
-             '同じ5種類の折り方で5回まで（辺と平行な線と等分は6回まで）調べ尽くしました。手順は 60 桁の計算で再生し、別に書いたプログラムでも確かめています。')
+    foot += ('　「折ったまま印をつけてもよい」では、折ったまま、折り返した縁が紙の縁や折り線と交わる所をつまんでつけた印（芳賀の定理の点など）も使えるものとして、'
+             '同じ5種類の折り方で5回まで（等分は6回まで）調べ尽くしました。手順は 60 桁の計算で再生し、別に書いたプログラムでも確かめています。')
 html = open('web/template.html').read().replace(
     '/*DATA*/', 'const DATA = ' + json.dumps(D, ensure_ascii=False, separators=(',', ':')) + f';\nconst MAXD = {maxd};\nconst DEEPER = 1;\nconst GRIDMAX = {gridmax};\n'
     + 'const FOOT = ' + json.dumps(foot, ensure_ascii=False) + ';\n' + extra)

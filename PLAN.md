@@ -100,3 +100,4 @@
 - 等分（SPLIT=1 LAST=1、5+1 回）: 3→4、4→3、6→6。results/pinch_split6.txt（3 件認証済み）。ページにも等分を追加。
 - pinch_check（許容誤差 1e-10、630 個、4 回）: 不一致 0 件。ページ再公開済み（2026-12-08）。
 - 2026-12-08 PINCHX（折り返した縁 × 既存の折り線の印）: pinch.cpp に子のその場重複除去（スレッドごと）と印の再計算（marks_of）を入れてメモリ 1.4 GB に。5 回の全探索 2h22m（results/pinchx5.txt）。q ≤ 64 の線・印がすべて 5 回以内、平均 線 4.63・印 3.91。60 桁認証 1,260/1,260。describe_pinch に「折り返した縁が折り線kと交わる所」。次: q ≤ 20 の 4 回照合の結果、SPLIT+PINCHX（results/pinchx_split6*）、ページのデータを desc_pinchx.json に切り替え。
+- 2026-12-09 PINCHX: q ≤ 20 の 4 回照合 0 件不一致。SPLIT+PINCHX は等分の回数が変わらない（8h06m）。ページの印モードを desc_pinchx.json に切り替え（build_web の引数は desc6.json 6 40 bench/lattice5rf_desc.json 5 bench/vs_all.json bench/alg5_desc.json results/targets.txt）。
