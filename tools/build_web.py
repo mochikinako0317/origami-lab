@@ -34,7 +34,8 @@ if len(sys.argv) > 4:
     foot_alg = ''
     foot += ('　好きな点の折り方は、O6（2つの点を2本の線に同時に乗せる）を含む7種類すべての折り方を使い、'
              f'ReferenceFinder と同じ規則（見えている点や縁だけを動かす、細いフラップを作らない、20°以上で交わる線の交点だけを印にする）で{fmax}回まで調べ尽くした結果です。'
-             '0.01 刻みの点ごとに最も近い印を求め、手順はすべて 60 桁の計算で再生して確かめています。')
+             '0.01 刻みの点ごとに最も近い印を求め、手順はすべて 60 桁の計算で再生して確かめています。'
+             '　ReferenceFinder との線の比較では、2本の線が紙から出る点のずれの大きいほうを誤差とし（ReferenceFinder と同じ）、紙の縁は0回の線として数えています。')
     if len(sys.argv) > 8:  # algebraic targets: describe_alg targets output + target values
         A = json.load(open(sys.argv[7]))
         vals = {ln.split()[0]: float(ln.split()[2]) for ln in open(sys.argv[8])}

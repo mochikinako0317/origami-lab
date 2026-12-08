@@ -74,6 +74,7 @@ section.alg > p { margin: 0 0 18px; color: var(--sub); max-width: 40em; }
 .aans { margin-top: 28px; }
 .aans .q2 { font-size: clamp(22px, 3.2vw, 30px); font-weight: 700; margin: 0; }
 section.vs { margin-top: 72px; }
+#vsmode { margin: 0 0 14px; }
 .chart { background: #fff; border-radius: 6px; padding: 16px 16px 8px; max-width: 720px; position: relative; }
 .chart svg { display: block; width: 100%; height: auto; }
 .chart .tip { position: absolute; pointer-events: none; background: var(--ink); color: #fff; font-size: 13px; padding: 4px 8px; border-radius: 4px; white-space: nowrap; transform: translate(-50%, -120%); }
@@ -127,7 +128,8 @@ button:focus-visible { outline: 3px solid var(--fold); outline-offset: 2px; }
 </section>
 <section class="vs" id="vs">
   <h2>ReferenceFinder とくらべる</h2>
-  <p>同じ点を目標にして、折る回数ごとの誤差（15 cm の紙、すべての点の中央値）をくらべました。一度つけた折り線は何度でも使えるので、同じ回数でもずっと近くまで届きます。</p>
+  <p>同じ目標にして、折る回数ごとの誤差（15 cm の紙、1000 個の目標の中央値）をくらべました。一度つけた折り線は何度でも使えるので、同じ回数でもずっと近くまで届きます。</p>
+  <div class="modes" id="vsmode" role="group" aria-label="くらべるもの"></div>
   <div class="chart" id="chart"></div>
 </section>
 <footer id="foot"></footer>
@@ -300,10 +302,14 @@ function initFree() {
   drawHeat(); renderFree();
 }
 // ---- comparison chart ----
+let vsKind = 'points';
 function renderChart() {
+  const VSD = VS.points ? VS[vsKind] : VS;
+  const vm = document.getElementById('vsmode');
+  if (VS.points) { vm.innerHTML = [['points', '点に印をつける'], ['lines', '線を折る']].map(([k, l]) => `<button aria-pressed="${k === vsKind}" data-v="${k}">${l}</button>`).join(''); vm.querySelectorAll('button').forEach(b => b.onclick = () => { vsKind = b.dataset.v; renderChart(); }); } else vm.remove();
   const W = 680, H = 300, L = 88, R = 150, T = 16, B = 40, lo = -4, hi = 2;  // log10 mm
   const xs = k => L + (k - 1) / 5 * (W - L - R), ys = v => T + (hi - Math.log10(Math.max(v, 1e-4))) / (hi - lo) * (H - T - B);
-  const series = [['ReferenceFinder', '#c0841a', VS.rf], ['すべての折り方を調べた結果', '#3563a8', VS.ours]];
+  const series = [['ReferenceFinder', '#c0841a', VSD.rf], ['すべての折り方を調べた結果', '#3563a8', VSD.ours]];
   let g = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="折る回数と誤差の中央値">`;
   for (let p = lo; p <= hi; p++) { const yy = ys(10 ** p); g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="var(--rule)" stroke-width="1"/><text x="${L - 8}" y="${yy + 4}" font-size="12" fill="var(--sub)" text-anchor="end">${p >= 0 ? 10 ** p : (10 ** p).toFixed(-p)} mm</text>`; }
   for (let k = 1; k <= 6; k++) g += `<text x="${xs(k)}" y="${H - B + 20}" font-size="12" fill="var(--sub)" text-anchor="middle">${k}回</text>`;
@@ -318,7 +324,7 @@ function renderChart() {
   g += '</svg>';
   const row = (name, v) => `<tr><th>${name}</th>${[1, 2, 3, 4, 5, 6].map(k => `<td>${v[k - 1] !== undefined ? mm(v[k - 1]) : '—'}</td>`).join('')}</tr>`;
   const box = document.getElementById('chart');
-  box.innerHTML = g + `<div class="tip" hidden></div><details><summary>表で見る</summary><table><tr><th></th>${[1, 2, 3, 4, 5, 6].map(k => `<th>${k}回</th>`).join('')}</tr>${row('ReferenceFinder', VS.rf)}${row('この研究', VS.ours)}</table></details>`;
+  box.innerHTML = g + `<div class="tip" hidden></div><details><summary>表で見る</summary><table><tr><th></th>${[1, 2, 3, 4, 5, 6].map(k => `<th>${k}回</th>`).join('')}</tr>${row('ReferenceFinder', VSD.rf)}${row('この研究', VSD.ours)}</table></details>`;
   const tip = box.querySelector('.tip');
   box.querySelectorAll('.hit').forEach(c => {
     c.addEventListener('pointerenter', () => { const r = box.getBoundingClientRect(), b = c.getBoundingClientRect(); tip.hidden = false; tip.textContent = c.dataset.t; tip.style.left = (b.left + b.width / 2 - r.left) + 'px'; tip.style.top = (b.top - r.top + 6) + 'px'; });
