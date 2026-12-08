@@ -101,8 +101,11 @@ come from a bucketed nearest-point scan that keeps the actual sequence.
   that can produce it. `tools/certify.py` replays v2 sequences at 60 digits, checks that each fold arises from the
   recorded ingredients, that moved points land on the paper, optionally that ReferenceFinder's rules hold, and
   that the target is hit within 10⁻³⁵ (point targets: that the claimed error is reproduced).
-- **Certified so far:** 123 algebraic sequences (free model), 103 under ReferenceFinder's rules, and 11,630 point
-  sequences (1000 random and 1,326 lattice points, 1–5 folds) under ReferenceFinder's rules.
+- **Certified so far:** 123 algebraic sequences (free model), 103 under ReferenceFinder's rules, 11,630 point
+  sequences (1000 random and 1,326 lattice points, 1–5 folds) and 4,998 of 5,000 line sequences under
+  ReferenceFinder's rules. The two exceptions contained a tangent O5 fold that reproduced an existing crease 1.7e-10
+  off; their errors are right but one fold was wasted. The engine now treats a crease within 10⁻⁸ of an existing
+  line as that line.
 - **Errors found by these checks and fixed:** a midline formula that ignored coefficient scale; silent overflow in
   O5; points placed on a line's extension off the paper; target matching too loose for angles (10⁻¹⁰ → 10⁻¹³); a
   flap exactly at the 0.1 limit judged differently in two precisions. In tangent O6 cases (a double root) the
@@ -173,6 +176,11 @@ Average number of folds to get within ε (targets not reached are counted as 7 f
 | exhaustive, RF rules | 3.59 | 3.85 | 4.03 | 4.27 | 4.66 (all ≤ 5) |
 
 - On the 0.01 lattice (1,326 points up to symmetry), 884 points are hit exactly within 5 folds.
+- Lines. For 1000 random lines (two uniform boundary points on different edges), with ReferenceFinder's own line
+  error (worst-case separation of the points where the lines leave the paper; edges count as 0-fold lines on both
+  sides), the median error is: ReferenceFinder 1.45e-2 (rank 4), 4.18e-3 (rank 5), 2.36e-3 (rank 6); exhaustive
+  search 1.82e-3 (4 folds), 5.9e-5 (5 folds). Lines that cut a corner closely remain hard for both (73 targets stay
+  above 10⁻³ at 5 folds; their median chord is 0.71 against 0.99 overall).
 - Why: (1) ReferenceFinder's rank is the size of a construction tree; a mark's rank is the sum of its two lines'
   ranks, so shared ancestors are counted twice. On paper, a crease is made once and reused. (2) The database is
   capped at 500,000 entries; the search is exhaustive (ReferenceFinder holds 16,325 marks of rank ≤ 4; our

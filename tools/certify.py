@@ -205,6 +205,36 @@ def replay(steps, rules):
     return L, None
 
 
+if len(sys.argv) > 3 and sys.argv[3] == 'lines':
+    # "x1 y1 x2 y2 k err symG steps...": the last crease, against image G of the target line, with ReferenceFinder's
+    # worst-case endpoint error
+    rules = len(sys.argv) > 4 and sys.argv[4] == 'rf'
+    ok = bad = 0
+    for ln in open(sys.argv[2]):
+        f = ln.split()
+        if f[5] == '-':
+            continue
+        k, err, g = int(f[4]), float(f[5]), SYMS[int(f[6][3:])]
+        p1, p2 = mapp((mpf(f[0]), mpf(f[1])), g), mapp((mpf(f[2]), mpf(f[3])), g)
+        t = mk(p2[1] - p1[1], p1[0] - p2[0], (p2[1] - p1[1]) * p1[0] + (p1[0] - p2[0]) * p1[1])
+        L, e = replay(f[7:], rules)
+        if e is None:
+            if len(f[7:]) > k:
+                e = 'too many folds'
+            else:
+                (u1, u2), (a, b) = clip(L[-1]), clip(t)
+                d = lambda p, q: sqrt((p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2)
+                got = min(max(d(u1, a), d(u2, b)), max(d(u1, b), d(u2, a)))
+                if fabs(got - err) > 1e-3 * err + mpf('1e-9'):
+                    e = f'error {float(got):.3e} != claimed {err:.3e}'
+        if e:
+            bad += 1
+            print('BAD', ' '.join(f[:5]), e)
+        else:
+            ok += 1
+    print(f'certified {ok}, failed {bad}')
+    sys.exit(1 if bad else 0)
+
 if len(sys.argv) > 3 and sys.argv[3] == 'points':
     rules = len(sys.argv) > 4 and sys.argv[4] == 'rf'
     ok = bad = 0

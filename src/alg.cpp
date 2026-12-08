@@ -250,6 +250,26 @@ static Ln mapl(const Ln& l, const Sym& s) {
     Ln o; through(mapp(f, s), mapp(g, s), o);
     return o;
 }
+// line targets (env LINES=file "x1 y1 x2 y2", LINESOUT=file): ReferenceFinder's line error = worst-case separation of
+// the points where the two lines leave the paper (best matching); best line within exactly k folds, with the sequence
+static inline R perim(const Pt& p) {  // position along the boundary, 0..4
+    if (fabsl(p.y) < 1e-9L) return p.x;
+    if (fabsl(p.x - 1) < 1e-9L) return 1 + p.y;
+    if (fabsl(p.y - 1) < 1e-9L) return 2 + (1 - p.x);
+    return 3 + (1 - p.y);
+}
+struct LImg { Pt a, b; int id, g; };
+struct LBest { R err = 9; vector<Ln> seq; vector<struct Mv> ops; int g = 0; };
+static vector<array<R, 4>> LT;  // targets
+static vector<LImg> LIM;         // their 8 images
+static const int LB_N = 400, LB_K = 10;                      // boundary cells of 0.01, neighbours within 10 cells
+static const R LB_R = (R)LB_K / 100 / 1.41421356237309505L;  // every line within this error is found
+static vector<vector<int>> LBK;
+static inline R lerr(const Pt& u1, const Pt& u2, const Pt& a, const Pt& b) {
+    R e1 = max(hypotl(u1.x - a.x, u1.y - a.y), hypotl(u2.x - b.x, u2.y - b.y));
+    R e2 = max(hypotl(u1.x - b.x, u1.y - b.y), hypotl(u2.x - a.x, u2.y - a.y));
+    return min(e1, e2);
+}
 struct Key { unsigned long long h1, h2; bool operator==(const Key& o) const { return h1 == o.h1 && h2 == o.h2; } };
 struct KH { size_t operator()(const Key& k) const { return k.h1 ^ (k.h2 * 0x9E3779B97F4A7C15ULL); } };
 static inline unsigned long long mix(unsigned long long h, unsigned long long v) { h ^= v + 0x9E3779B97F4A7C15ULL + (h << 6) + (h >> 2); h *= 0xff51afd7ed558ccdULL; return h ^ (h >> 33); }
@@ -344,6 +364,20 @@ int main(int argc, char** argv) {
     PBK.assign(PB_N * PB_N, {});
     for (int i = 0; i < NP; i++) PBK[min(PB_N - 1, (int)(PTF[i].y * 2 * PB_N)) * PB_N + min(PB_N - 1, (int)(PTF[i].x * 2 * PB_N))].push_back(i);
     vector<vector<PBest>> pbest(NP, vector<PBest>(D + 1));
+    if (getenv("LINES")) { ifstream f(getenv("LINES")); R a, b, c, e; while (f >> a >> b >> c >> e) LT.push_back({a, b, c, e}); }
+    int NL = LT.size();
+    LBK.assign(LB_N * LB_N, {});
+    for (int i = 0; i < NL; i++) {
+        Ln t; through({LT[i][0], LT[i][1]}, {LT[i][2], LT[i][3]}, t);
+        for (int g = 0; g < 8; g++) {
+            Pt a, b; clip(mapl(t, SYMS[g]), a, b);
+            LIM.push_back({a, b, i, g});
+            int ia = min(LB_N - 1, (int)(perim(a) * 100)), ib = min(LB_N - 1, (int)(perim(b) * 100));
+            LBK[ia * LB_N + ib].push_back((int)LIM.size() - 1);
+            if (ia != ib) LBK[ib * LB_N + ia].push_back((int)LIM.size() - 1);
+        }
+    }
+    vector<vector<LBest>> lbest(NL, vector<LBest>(D + 1));
     if (getenv("ALG_TOL")) TOL = strtold(getenv("ALG_TOL"), nullptr);
     if (getenv("ALG_GRIDBITS")) GRID = ldexpl(1.0L, atoi(getenv("ALG_GRIDBITS")));
     const char* gridout = getenv("GRID");
@@ -365,6 +399,7 @@ int main(int argc, char** argv) {
         vector<vector<array<Best, 2>>> lb(T, best);
         vector<vector<Best>> lb7(LASTX ? T : 0, best7);
         vector<vector<vector<PBest>>> lp(NP ? T : 0, pbest);
+        vector<vector<vector<LBest>>> ll(NL ? T : 0, lbest);
         long long nmoves = 0;
 #pragma omp parallel for schedule(dynamic, 4) reduction(+ : nmoves)
         for (size_t si = 0; si < level.size(); si++) {
@@ -391,12 +426,31 @@ int main(int argc, char** argv) {
                         for (int i : PBK[y * PB_N + x]) upd(i);
             };
             if (NP) for (auto& p : P) ptcheck(p, (int)cr.size(), cr, ops);
+            auto lncheck = [&](const Ln& m, int k, const vector<Ln>& seq, const vector<Mv>& o, bool extend) {
+                Pt u1, u2; clip(m, u1, u2);
+                auto upd = [&](int j) {
+                    auto& im = LIM[j]; R e = lerr(u1, u2, im.a, im.b);
+                    auto& b = ll[tid][im.id][k];
+                    if (e < b.err) { b.err = e; b.seq = seq; b.ops = o; b.g = im.g; if (extend) { b.seq.push_back(m); } }
+                };
+                if (k <= 3) { for (int j = 0; j < (int)LIM.size(); j++) upd(j); return; }
+                int a = min(LB_N - 1, (int)(perim(u1) * 100)), b = min(LB_N - 1, (int)(perim(u2) * 100));
+                for (int x = -LB_K; x <= LB_K; x++)
+                    for (int y = -LB_K; y <= LB_K; y++)
+                        for (int j : LBK[((a + x + LB_N) % LB_N) * LB_N + (b + y + LB_N) % LB_N]) upd(j);
+            };
+            if (NL && !cr.empty()) lncheck(cr.back(), (int)cr.size(), cr, ops, false);
             unordered_set<array<long long, 3>, LH> got;
             for (auto& l : L) got.insert(lkey(l));
             auto& B = lb[tid];
             moves_of(L, P, [&](const Ln& m, const Mv& op) {
                 if (!crosses(m)) return;
                 if (RFRULES && !rf_ok(L, P, m, op)) return;
+                // a tangent O5/O6 (double root) is only good to ~1e-10 in long double: treat a crease that close to an
+                // existing line as that line, so that no spurious near-parallel pair (and no fake intersection) appears
+                for (auto& l : L)
+                    if ((fabsl(l.a - m.a) < 1e-8L && fabsl(l.b - m.b) < 1e-8L && fabsl(l.c - m.c) < 1e-8L) ||
+                        (fabsl(l.a + m.a) < 1e-8L && fabsl(l.b + m.b) < 1e-8L && fabsl(l.c + m.c) < 1e-8L)) return;
                 if (!got.insert(lkey(m)).second) return;
                 nmoves++;
                 auto record = [&](int ti, int slot) {
@@ -462,6 +516,10 @@ int main(int argc, char** argv) {
                     for (auto& p : NPt) { for (auto& l : L) o7axis(p, l); o7axis(p, m); }
                     for (auto& p : P) o7axis(p, m);
                 }
+                if (NL && d == D) {
+                    auto o = ops; o.push_back(op);
+                    lncheck(m, d, cr, o, true);
+                }
                 if (NP && d == D)
                     for (auto& l : L) { Pt p; if (meet(m, l, p)) { p.s = fabsl(m.a * l.b - l.a * m.b); if (p.s >= MINSINE) { auto c = cr; c.push_back(m); auto o = ops; o.push_back(op); ptcheck(p, d, c, o); } } }
                 if (gridout && d == D)
@@ -475,6 +533,9 @@ int main(int argc, char** argv) {
         }
         for (int t = 0; t < (int)lb7.size(); t++)
             for (int ti = 0; ti < NT; ti++) if (lb7[t][ti].folds < best7[ti].folds) best7[ti] = lb7[t][ti];
+        for (int t = 0; t < (int)ll.size(); t++)
+            for (int i = 0; i < NL; i++)
+                for (int k = 0; k <= D; k++) if (ll[t][i][k].err < lbest[i][k].err) lbest[i][k] = ll[t][i][k];
         for (int t = 0; t < (int)lp.size(); t++)
             for (int i = 0; i < NP; i++)
                 for (int k = 0; k <= D; k++) if (lp[t][i][k].err < pbest[i][k].err) pbest[i][k] = lp[t][i][k];
@@ -504,6 +565,20 @@ int main(int argc, char** argv) {
                 for (int g = 0; g < 8; g++) { Pt q = mapp(b.at, SYMS[g]); R e = hypotl(q.x - PT[i].x, q.y - PT[i].y); if (e < be) { be = e; gs = g; } }
                 Pt q = mapp(b.at, SYMS[gs]);
                 fprintf(f, " %.3Le %.15Lf %.15Lf sym%d at:%.18Lg,%.18Lg", be, q.x, q.y, gs, b.at.x, b.at.y);
+                for (size_t j = 0; j < b.seq.size(); j++) { auto& o = b.ops[j]; auto& l = b.seq[j]; fprintf(f, " O%d[%d,%d,%d,%d,%d]:%.21Lg,%.21Lg,%.21Lg", o.op, o.i, o.j, o.k, o.l, o.root, l.a, l.b, l.c); }
+                fprintf(f, "\n");
+            }
+        if (f != stdout) fclose(f);
+    }
+    if (NL) {
+        FILE* f = fopen(getenv("LINESOUT") ? getenv("LINESOUT") : "/dev/stdout", "w");
+        for (int i = 0; i < NL; i++)
+            for (int k = 1; k <= D; k++) {
+                auto& b = lbest[i][k];
+                fprintf(f, "%.12Lf %.12Lf %.12Lf %.12Lf %d", LT[i][0], LT[i][1], LT[i][2], LT[i][3], k);
+                if (b.err > 8) { fprintf(f, " -\n"); continue; }
+                if (k >= 4 && b.err > LB_R) fprintf(stderr, "warning: line target %d at %d folds has error %Lg > bucket radius\n", i, k, b.err);
+                fprintf(f, " %.3Le sym%d", b.err, b.g);
                 for (size_t j = 0; j < b.seq.size(); j++) { auto& o = b.ops[j]; auto& l = b.seq[j]; fprintf(f, " O%d[%d,%d,%d,%d,%d]:%.21Lg,%.21Lg,%.21Lg", o.op, o.i, o.j, o.k, o.l, o.root, l.a, l.b, l.c); }
                 fprintf(f, "\n");
             }
