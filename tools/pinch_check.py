@@ -189,7 +189,11 @@ def cross(p1, p2, q1, q2):
     return None
 
 
-def pinch(m, side):
+import os
+PINCHX = os.environ.get('PINCHX') is not None
+
+
+def pinch(m, side, creases=()):
     s = 1 if side == 1 else -1
     mov, sta = clip_poly(SQ, m, s), clip_poly(SQ, m, -s)
     pieces = lambda poly: [(poly[i], poly[(i + 1) % len(poly)]) for i in range(len(poly)) if on_boundary(poly[i], poly[(i + 1) % len(poly)]) and math.dist(poly[i], poly[(i + 1) % len(poly)]) > 1e-12]
@@ -200,6 +204,23 @@ def pinch(m, side):
             x = cross(rp, rq, a, b)
             if x and abs(dist(x, m)) > 1e-9:
                 out += [x, refl(x, m)]
+    if PINCHX:  # a crease's piece inside the stationary polygon, crossed with the reflected moving edge pieces
+        for l in creases:
+            ends = []
+            for i in range(len(sta)):
+                p, q = sta[i], sta[(i + 1) % len(sta)]
+                fp, fq = dist(p, l), dist(q, l)
+                if abs(fp) < 1e-12:
+                    ends.append(p)
+                elif fp * fq < 0:
+                    t = fp / (fp - fq); ends.append((p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])))
+            if len(ends) < 2:
+                continue
+            a, b = ends[0], ends[-1]
+            for p, q in pieces(mov):
+                x = cross(refl(p, m), refl(q, m), a, b)
+                if x and abs(dist(x, m)) > 1e-9:
+                    out += [x, refl(x, m)]
     return out
 
 
@@ -218,7 +239,7 @@ for d in range(1, D + 1):
             pos = fpos(m[2] / m[1] if abs(m[0]) < 1e-12 else m[2] / m[0]) if axis else None
             base = [fpos(v) for e in EDGES if (p := meet(m, e)) for v in p]
             for side in (1, 2):
-                pm = pinch(m, side)
+                pm = pinch(m, side, st)
                 marks = base + [fpos(p[1] if abs(p[0]) < 1e-9 or abs(p[0] - 1) < 1e-9 else p[0]) for p in pm
                                 if min(abs(p[0]), abs(p[0] - 1), abs(p[1]), abs(p[1] - 1)) < 1e-9]
                 for n, k, v in T:

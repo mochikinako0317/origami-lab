@@ -17,6 +17,7 @@ can be reused, and the search is exhaustive instead of capped. Details: `REPORT.
 - **2進法は最少ではない**: 1/16 の線は 3 回、1/32・1/64 は 4 回で折れる。
 - **O6（2つの点を2本の線に同時に乗せる）で有理数も短くなる**: 1/9 の線は 5 回 → 3 回。
 - **折ったままつける印（芳賀の定理の点）を使うと、さらに短くなる**: 1/3 の印は 2 回、1/7・1/11 の印は 3 回。q ≤ 64 の分数の平均は線 5.20 → 4.79 回、印 4.65 → 4.19 回。
+  折り返した縁が既存の折り線と交わる所の印も使うと、q ≤ 64 のすべての分数が線も印も 5 回以内になる（平均 線 4.63・印 3.91 回）。
 - **∛2 は印 5 回・線 6 回**。正七角形の角 π/7 は 5 回、正九角形の角 π/9・2π/9・4π/9 は 4 回。
 - **ReferenceFinder（R. J. Lang）との比較**: 同じ規則・同じ目標点で、4 回で誤差の中央値 6.8e-4（RF は rank 6 で 1.35e-3）。
   15 cm の紙で 0.075 mm の精度でも、正方形のどの点も 5 回以内で届く。
@@ -45,6 +46,7 @@ python3 tools/certify.py results/targets.txt bench/random5rf.txt points rf   # R
 LAST=1 ./src/pinch 5 0x5F results/targets_q64.txt > results/pinch5last.txt   # v3: 折ったままの印あり
 python3 tools/certify_pinch.py results/targets_q64.txt results/pinch5last.txt
 python3 tools/pinch_check.py results/targets_q64.txt results/pinch5last.txt 4   # 別実装の全探索と照合
+PINCHX=1 ./src/pinch 5 0x5F results/targets_q64.txt > results/pinchx5.txt     # 折り線との交点の印も（約2時間半）
 ```
 Python の道具は `mpmath`（v2）、`numpy`・`scipy`（地図）を使います。
 

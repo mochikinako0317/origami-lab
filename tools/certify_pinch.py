@@ -40,7 +40,11 @@ def seg_cross(p1, p2, q1, q2):
     return (p1[0] + t * rx, p1[1] + t * ry)
 
 
-def pinch(m, side):
+import os
+PINCHX = os.environ.get('PINCHX') is not None  # also folded edges crossing existing creases
+
+
+def pinch(m, side, creases=()):
     s = 1 if side == 1 else -1
     out = []
     for e in EDGES:
@@ -56,6 +60,20 @@ def pinch(m, side):
             if x is None or fabs(sdist(x, m)) < mpf('1e-20'):
                 continue
             out += [x, refl(x, m)]
+    if PINCHX:
+        for e in EDGES:
+            mv = half_seg(*clip(e), m, s)
+            if not mv:
+                continue
+            r1, r2 = refl(mv[0], m), refl(mv[1], m)
+            for l in creases:
+                st = half_seg(*clip(l), m, -s)
+                if not st:
+                    continue
+                x = seg_cross(r1, r2, st[0], st[1])
+                if x is None or fabs(sdist(x, m)) < mpf('1e-20'):
+                    continue
+                out += [x, refl(x, m)]
     return out
 
 
@@ -81,7 +99,7 @@ def replay_pinch(steps):
         loose = loose or d > mpf('1e-12')
         if not all(on(X) for X in imgs):
             return None, None, 'a moved point leaves the paper'
-        last_marks = pinch(c, side) if side else []
+        last_marks = pinch(c, side, L[4:]) if side else []
         M += last_marks
         L.append(c)
     return L, last_marks, None

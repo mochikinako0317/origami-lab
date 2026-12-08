@@ -356,7 +356,7 @@ static inline void gmark1(const Pt& p, int d) {
 // stationary paper edge, the folder pinches: that point is marked on the stationary layer and, through both layers,
 // at its preimage on the flap (also on the boundary). These are the points of Haga's constructions. Each fold
 // chooses which side moves (side 1: a x + b y > c moves, side 2: the other). Pinch marks are usable points.
-struct St { vector<Ln> cr; vector<Mv> ops; vector<char> side; vector<Pt> mk; };
+struct St { vector<Ln> cr; vector<Mv> ops; vector<char> side; vector<Pt> mk; };  // mk is left empty in stored states (see marks_of)
 static void edge_seg(const Ln& e, Pt& a, Pt& b) { clip(e, a, b); }
 // the part of segment [a, b] on the side s of m (s = +1: dist > 0); false if (nearly) empty
 static bool half_seg(Pt a, Pt b, const Ln& m, int s, Pt& o1, Pt& o2) {
@@ -377,7 +377,8 @@ static bool seg_cross(const Pt& p1, const Pt& p2, const Pt& q1, const Pt& q2, Pt
     o = {p1.x + t * rx, p1.y + t * ry, 0};
     return true;
 }
-static void pinch_marks(const Ln& m, int side, vector<Pt>& out) {
+static bool PINCHX = false;  // also where a folded edge crosses an existing crease (env PINCHX=1)
+static void pinch_marks(const Ln& m, int side, vector<Pt>& out, const vector<Ln>* cr = nullptr) {
     int s = side == 1 ? 1 : -1;
     out.clear();
     for (auto& e : EDGES) {
@@ -394,6 +395,30 @@ static void pinch_marks(const Ln& m, int side, vector<Pt>& out) {
             out.push_back(reflect(x, m));                       // the same pinch on the flap
         }
     }
+    if (PINCHX && cr)
+        for (auto& e : EDGES) {
+            Pt a, b, f1, f2; edge_seg(e, a, b);
+            if (!half_seg(a, b, m, s, f1, f2)) continue;
+            Pt r1 = reflect(f1, m), r2 = reflect(f2, m);
+            for (auto& l : *cr) {                                // the stationary part of a crease
+                Pt c, d, g1, g2; clip(l, c, d);
+                if (!half_seg(c, d, m, -s, g1, g2)) continue;
+                Pt x;
+                if (!seg_cross(r1, r2, g1, g2, x)) continue;
+                if (fabsl(dist(x, m)) < 1e-9L) continue;
+                out.push_back(x);
+                out.push_back(reflect(x, m));
+            }
+        }
+}
+static vector<Pt> marks_of(const St& S) {  // the pinch marks are fixed by the creases and sides: recompute them
+    vector<Pt> M, pm;
+    vector<Ln> before;
+    for (size_t j = 0; j < S.cr.size(); j++) {
+        if (S.side[j]) { pinch_marks(S.cr[j], S.side[j], pm, &before); M.insert(M.end(), pm.begin(), pm.end()); }
+        before.push_back(S.cr[j]);
+    }
+    return M;
 }
 static void points_with_marks(const vector<Ln>& L, const vector<Pt>& M, vector<Pt>& P) {
     points_of(L, P);
@@ -433,6 +458,7 @@ int main(int argc, char** argv) {
         while (f >> name >> kind >> v) TG.push_back({name, kind == "dir" ? 1 : 0, kind == "dir" ? folddir(v) : foldpos(v)});
     }
     const bool PINCH = getenv("NOPINCH") == nullptr;
+    PINCHX = getenv("PINCHX") != nullptr;
     const bool LASTX = getenv("LAST") != nullptr;
     int NT = TG.size();
     vector<pair<R, int>> TV;
@@ -450,6 +476,8 @@ int main(int argc, char** argv) {
     for (int d = 1; d <= D; d++) {
         int T = omp_get_max_threads();
         vector<vector<St>> next(T);
+        vector<unordered_set<Key, KH>> lseen(T);
+        vector<vector<Key>> ckey(T);  // the key of each state in next[t]
         vector<vector<array<PB, 2>>> lb(T, best);
         vector<vector<PB>> B6(T, vector<PB>(NT));
         vector<vector<PB>> BS(T, splitbest);  // [n] for n equal parts
@@ -461,7 +489,8 @@ int main(int argc, char** argv) {
             vector<Ln> L(EDGES, EDGES + 4);
             L.insert(L.end(), S.cr.begin(), S.cr.end());
             vector<Pt> P;
-            points_with_marks(L, S.mk, P);
+            const vector<Pt> SMK = marks_of(S);
+            points_with_marks(L, SMK, P);
             unordered_set<array<long long, 3>, LH> got;
             for (auto& l : L) got.insert(lkey(l));
             auto& B = lb[tid];
@@ -476,10 +505,10 @@ int main(int argc, char** argv) {
                 vector<R> edge_marks;
                 for (auto& e : EDGES) { Pt p; if (meet(m, e, p)) { edge_marks.push_back(foldpos(p.x)); edge_marks.push_back(foldpos(p.y)); } }
                 // side 2 (the other part moves) gives exactly the same pair of marks {x, r(x)}, so one side suffices
-                for (int side = PINCH ? 1 : 0; side <= (PINCH ? 1 : 0); side++) {
+                for (int side = PINCH ? 1 : 0; side <= (PINCH ? (PINCHX ? 2 : 1) : 0); side++) {
                     nmoves++;
                     vector<Pt> pm;
-                    if (side) pinch_marks(m, side, pm);
+                    if (side) pinch_marks(m, side, pm, &S.cr);
                     if (SPLIT) {  // all k/n creases in one direction (one more fold in LAST mode at the last level)
                         vector<R> pos[2];
                         auto addl = [&](const Ln& l) { if (fabsl(l.b) < 1e-14L) pos[0].push_back(l.c / l.a); else if (fabsl(l.a) < 1e-14L) pos[1].push_back(l.c / l.b); };
@@ -503,7 +532,7 @@ int main(int argc, char** argv) {
                                 if (miss == 0) { put(d, false, m, op); break; }
                                 if (miss == 1 && LASTX && d == D && BS[tid][n].folds > d + 1) {
                                     vector<Ln> Lc = L; Lc.push_back(m);
-                                    vector<Pt> mk2 = S.mk; mk2.insert(mk2.end(), pm.begin(), pm.end());
+                                    vector<Pt> mk2 = SMK; mk2.insert(mk2.end(), pm.begin(), pm.end());
                                     vector<Pt> Pc; points_with_marks(Lc, mk2, Pc);
                                     Ln want; dir == 0 ? mk(1, 0, mv, want) : mk(0, 1, mv, want);
                                     bool found = false; Mv got{};
@@ -545,7 +574,7 @@ int main(int argc, char** argv) {
                             for (; it != TV.end() && it->first < u + 1e-13L; ++it) {
                                 int ti = it->second;
                                 if (best[ti][0].folds <= d || B6[tid][ti].folds <= d + 1) continue;
-                                if (!havePc) { vector<Pt> mk2 = S.mk; mk2.insert(mk2.end(), pm.begin(), pm.end()); points_with_marks(Lc, mk2, Pc); havePc = true; }
+                                if (!havePc) { vector<Pt> mk2 = SMK; mk2.insert(mk2.end(), pm.begin(), pm.end()); points_with_marks(Lc, mk2, Pc); havePc = true; }
                                 Ln want; vert ? mk(1, 0, v, want) : mk(0, 1, v, want);
                                 bool found = false; Mv got_mv{};
                                 moves_of(Lc, Pc, [&](const Ln& c, const Mv& o) { if (!found && same(c, want) && crosses(c)) { found = true; got_mv = o; } });
@@ -583,11 +612,16 @@ int main(int argc, char** argv) {
                         for (auto& p : NPt) { for (auto& l : L) o7axis(p, l); o7axis(p, m); }
                         for (auto& p : P) o7axis(p, m);
                     }
-                    if (d < D) {
-                        St c = S;
-                        c.cr.push_back(m); c.ops.push_back(op); c.side.push_back((char)side);
-                        for (auto& p : pm) c.mk.push_back(p);
-                        next[tid].push_back(move(c));
+                    if (d < D) {  // remove duplicates now (per thread, and against earlier depths) to save memory
+                        vector<Ln> cr2 = S.cr; cr2.push_back(m);
+                        vector<Pt> mk2 = SMK; mk2.insert(mk2.end(), pm.begin(), pm.end());
+                        Key k = canon2(cr2, mk2);
+                        if (!seen.count(k) && lseen[tid].insert(k).second) {
+                            St c{move(cr2), S.ops, S.side, {}};
+                            ckey[tid].push_back(k);
+                            c.ops.push_back(op); c.side.push_back((char)side);
+                            next[tid].push_back(move(c));
+                        }
                     }
                     if (!side) break;
                 }
@@ -606,7 +640,9 @@ int main(int argc, char** argv) {
         vector<St> nl;
         if (d < D)
             for (int t = 0; t < T; t++) {
-                for (auto& s : next[t]) if (seen.insert(canon2(s.cr, s.mk)).second) nl.push_back(move(s));
+                for (size_t u = 0; u < next[t].size(); u++) if (seen.insert(ckey[t][u]).second) nl.push_back(move(next[t][u]));
+                vector<Key>().swap(ckey[t]);
+                unordered_set<Key, KH>().swap(lseen[t]);
                 vector<St>().swap(next[t]);
             }
         double secs = chrono::duration<double>(chrono::steady_clock::now() - t0).count();

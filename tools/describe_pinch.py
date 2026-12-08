@@ -29,6 +29,40 @@ def edge_name(p):
     return None, None
 
 
+def mark_name(p):
+    en, v = edge_name(p)
+    f = frac(v)
+    return f'{en}の{f}' if f is not None else f'{en}の{float(v):.4f}'
+
+
+def edge_pinch(m, side):
+    """marks where a folded edge crosses an edge (without the crease marks)"""
+    global PINCHX
+    keep, PINCHX = PINCHX, False
+    try:
+        return pinch(m, side)
+    finally:
+        PINCHX = keep
+
+
+def crease_pinch(m, side, creases):
+    """(k, x, r(x)): the reflected moving part of an edge crosses the stationary part of crease k at x"""
+    if not PINCHX:
+        return []
+    s, out = (1 if side == 1 else -1), []
+    for e in EDGES:
+        mv = half_seg(*clip(e), m, s)
+        if not mv:
+            continue
+        r1, r2 = refl(mv[0], m), refl(mv[1], m)
+        for k, l in enumerate(creases):
+            st = half_seg(*clip(l), m, -s)
+            x = st and seg_cross(r1, r2, st[0], st[1])
+            if x and fabs(sdist(x, m)) >= mpf('1e-20'):
+                out.append((k, x, refl(x, m)))
+    return out
+
+
 def describe_pinch(steps, final_mark=None):
     # replay to know the marks before each fold, then let describe() see them as points
     marks_before, M, sides = [], [], []
@@ -58,22 +92,34 @@ def describe_pinch(steps, final_mark=None):
             continue
         c = Lf[4 + i]
         texts, seen, keep = [], set(), []
-        for p in pinch(c, s):  # both layers are pinched together: list every new mark on an edge
+        before = marks_before[i] + _points(Lf[:4 + i])
+        isnew = lambda p: not any(fabs(p[0] - q[0]) < mpf('1e-20') and fabs(p[1] - q[1]) < mpf('1e-20') for q in before)
+        for p in edge_pinch(c, s):  # both layers are pinched together: list every new mark on an edge
             en, v = edge_name(p)
             if not en or fabs(v) < mpf('1e-30') or fabs(v - 1) < mpf('1e-30') or fabs(sdist(p, c)) < mpf('1e-15'):
                 continue
-            if not isused(p) or any(fabs(p[0] - q[0]) < mpf('1e-20') and fabs(p[1] - q[1]) < mpf('1e-20') for q in marks_before[i] + _points(Lf[:4 + i])):
+            if not isused(p) or not isnew(p):
                 continue  # unused, or already there before this fold
             keep.append([float(p[0]), float(p[1])])
-            f = frac(v)
-            t = f'{en}の{f}' if f is not None else f'{en}の{float(v):.4f}'
+            t = mark_name(p)
             if t not in seen:
                 seen.add(t); texts.append(t)
-        o['pinch'] = keep
         if texts:
             o['text'] += '。折ったまま、重なった縁どうしが交わる所（' + '、'.join(texts) + '）をつまんで印をつける'
+        for k, x, rx in crease_pinch(c, s, Lf[4:4 + i]):  # the folded edge lies across crease k+1
+            if not (isused(x) or isused(rx)) or not (isnew(x) or isnew(rx)):
+                continue
+            keep += [[float(x[0]), float(x[1])], [float(rx[0]), float(rx[1])]]
+            t = f'折り返した縁が折り線{k + 1}と交わる所'
+            if t in seen:
+                continue
+            seen.add(t)
+            o['text'] += f'。折ったまま、{t}をつまんで印をつける'
+            if edge_name(rx)[0] and isused(rx):
+                o['text'] += f'（開くと{mark_name(rx)}にも印がつく）'
+        o['pinch'] = keep
     # a named point that is a pinch mark on an edge reads better as "the mark at 5/6 of the bottom edge"
-    allm = [p for i in range(len(out)) for p in (pinch(Lf[4 + i], sides[i]) if sides[i] else [])]
+    allm = [p for i in range(len(out)) for p in (pinch(Lf[4 + i], sides[i], Lf[4:4 + i]) if sides[i] else [])]
     for x, y, nm, born in labels:
         if any(abs(float(q[0]) - x) < 1e-9 and abs(float(q[1]) - y) < 1e-9 for q in _points(Lf[:4 + born])):
             continue  # already where lines cross when first used: keep its letter

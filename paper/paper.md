@@ -213,7 +213,7 @@ the opposite edge and pinching where the folded edge crosses a side. We extend t
 fold still adds its crease, and in addition, wherever the reflected moving part of a paper edge crosses the
 stationary part of an edge at x, both x and its preimage r(x) are marked (both layers are pinched together). These
 marks become usable points. Folding the other side yields exactly the same pair {x, r(x)}, so no side choice is
-needed. Pinches against existing creases are not modelled.
+needed. An extension also marks where the reflected edge crosses the stationary part of an existing crease (below).
 
 With pinch marks disabled the engine reproduces the exact v1 counts (≤ 4 folds, all 630 fractions). Every sequence
 is replayed at 60 digits with independently recomputed pinch marks (1,260 sequences, none failing), and an
@@ -229,6 +229,14 @@ independent float64 search that finds pinch marks by polygon clipping agrees up 
 No count increases; 259 creases and 290 marks become shorter. The 1/3 mark takes 2 folds (Haga's first theorem)
 and 1/7, 1/11, 1/15 marks take 3 (v1: 4). Marks for 5/21, 1/42, 5/42, 13/42 and 11/60 drop from 5 folds to 3.
 Every fraction with q ≤ 64 has a crease within 6 folds and a mark within 5.
+
+*Pinching against creases.* A folder can equally pinch where the folded edge lies across a crease that is visible on
+the stationary layer. Adding these marks (here the side folded matters, so both are tried) and searching all
+sequences of up to 5 folds (2 h 22 min, 1.4 GB peak after deduplicating children on the fly per thread and
+recomputing marks from the creases instead of storing them) gives mean counts of 4.63 (crease) and 3.91 (mark);
+98 creases and 172 marks become shorter and none longer. Every fraction with q ≤ 64 now has both a crease and a
+mark within 5 folds without O6; the 14/29 and 12/41 marks drop from 5 folds to 3. All 1,260 sequences are certified at
+60 digits, and the search agrees with the independent checker up to 3 folds for q ≤ 20.
 
 ## 9. Related work
 
