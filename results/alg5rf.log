@@ -2,3 +2,5 @@ depth 1: from 1 states, 4 moves, new states 2, 0.0s
 depth 2: from 2 states, 40 moves, new states 12, 0.0s
 depth 3: from 12 states, 1102 moves, new states 794, 0.0s
 depth 4: from 794 states, 301308 moves, new states 242064, 7.6s
+depth 5: from 242064 states, 267665456 moves, new states 0, 894.7s
+grid written to results/grid5rf.bin (16384 x 16384, two layers)
