@@ -1,29 +1,70 @@
-# origami-lab — 紙を等分する最短の折り方
+# origami-lab — 折り紙の最短手順
 
-正方形の紙の辺の p/q の位置に、何回折れば線（または印）をつけられるか。
-その最少回数を、すべての折り方を正確な分数で調べて求めます。
-最短の折り方は、図つきの手順として見られます。
+正方形の紙に、ある位置の線や印、好きな点、√2 や正七角形の角を作るには、**最少で何回折ればよいか**。
+すべての折り方を計算機で調べ尽くして最少回数を求め、最短の手順を図で示します。
 
-- **モデル**: 折って開くたびに折り線が1本増えます。使えるのは、紙の縁と折り線、およびそれらの交点だけです。
-  - 折り方は、藤田（Huzita）・Justin の公理のうち答えが有理数になるもの（O1〜O5、O7）です。
-  - 動かした点の行き先は、紙の上になければなりません。
-- **目標**:
-  - 線: 辺に平行な折り線が位置 p/q にある。
-  - 印: 最後の折り線が辺と p/q で交わる。
-  - n等分: k/n の折り線がすべてそろう。
-- **最少性**: 6回まではすべての状態を調べます。辺に平行な線と n等分は、7回目まで調べます。
+*English summary.* Exhaustive search for the **minimum number of folds** needed to construct a crease or a mark on a
+unit square: rational positions p/q (exact rational arithmetic, all Huzita–Justin operations with rational results),
+algebraic targets such as ∛2 and heptagon angles (all seven operations including the cubic O6), and arbitrary
+reference points. Every reported sequence is replayed and certified (exact fractions / 60-digit arithmetic) by
+independent code. Under ReferenceFinder's own rules, the search reaches a median error of 6.8×10⁻⁴ with 4 folds,
+while ReferenceFinder needs rank 6 to reach 1.35×10⁻³ on the same 1000 random targets — because a crease, once made,
+can be reused, and the search is exhaustive instead of capped. Details: `REPORT.md` (Japanese).
+
+## 主な結果
+- **2進法は最少ではない**: 1/16 の線は 3 回、1/32・1/64 は 4 回で折れる。
+- **O6（2つの点を2本の線に同時に乗せる）で有理数も短くなる**: 1/9 の線は 5 回 → 3 回。
+- **∛2 は印 5 回・線 6 回**。正七角形の角 π/7 は 5 回、正九角形の角 π/9・2π/9・4π/9 は 4 回。
+- **ReferenceFinder（R. J. Lang）との比較**: 同じ規則・同じ目標点で、4 回で誤差の中央値 6.8e-4（RF は rank 6 で 1.35e-3）。
+  15 cm の紙で 0.075 mm の精度でも、正方形のどの点も 5 回以内で届く。
+
+## モデル
+- 折って開くたびに折り線が1本増える。使えるのは紙の縁と折り線、それらの交点だけ（折った状態でできる点は使わない）。
+- 動かした点の行き先は紙の上になければならない。
+- v1（`src/search.cpp`）: 答えが有理数になる公理 O1〜O5・O7 を、128bit 整数の分数で計算し、あふれたら GMP で正確にやり直す。
+- v2（`src/alg.cpp`）: O6（3次式）を含む全公理を long double で。`RFRULES=1` で ReferenceFinder と同じ規則
+  （見える点・縁だけを動かす、細いフラップ禁止、20°以上で交わる線の交点だけを印にする）。
 
 ## 使い方
 ```sh
-conda create -p ~/.local/opt/gmp -c conda-forge gmp   # GMP（あふれたときの正確な計算）
-./build.sh
-./src/search -4                                         # 自己検査（対称性）
-./src/search 6 1024 0x7F last > results/d6.txt          # 6回まで全部 + 辺に平行な線は7回目まで
-python3 tools/verify.py results/d6.txt                  # 手順を分数で再生して確かめる
-python3 tools/bfs_check.py results/d6.txt 4             # 別実装の全探索と照合（4回まで）
-python3 tools/analyze.py results/d6.txt 6               # 要約
-python3 tools/describe.py results/d6.txt results/desc.json 40 && python3 tools/build_web.py results/desc.json 6 40
-node tools/e2e.mjs
+conda create -p ~/.local/opt/gmp -c conda-forge gmp      # GMP（v1 のあふれ対策）
+./build.sh                                               # src/search, src/alg, bench/nearest（ext/rf-orig があれば bench/rfbench も）
+./src/search -4                                          # 自己検査（対称性）
+./src/search 6 1024 0x7F last > results/d6.txt           # v1: 6回まで全部 + 辺に平行な線は7回目まで
+python3 tools/verify.py results/d6.txt                   # 手順を分数で再生して確かめる
+python3 tools/bfs_check.py results/d6.txt 4              # 別実装の全探索と照合
+python3 tools/targets.py                                 # v2 の目標（mpmath 50 桁）
+LAST=1 ./src/alg 5 0x7F results/targets.txt > results/alg5last.txt
+python3 tools/certify.py results/targets.txt results/alg5last.txt          # 60 桁で再生して認証
+RFRULES=1 PTS=bench/targets_random.txt PTSOUT=bench/random5rf.txt ./src/alg 5 0x7F
+python3 tools/certify.py results/targets.txt bench/random5rf.txt points rf   # RF の規則も各手で確認
+```
+Python の道具は `mpmath`（v2）、`numpy`・`scipy`（地図）を使います。
+
+### ReferenceFinder との比較
+```sh
+git clone https://github.com/bugfolder/ReferenceFinder.git ext/rf-orig && ./build.sh
+./bench/rfbench bench/targets_random.txt > bench/rf_random.txt
+python3 bench/compare.py bench/rf_random.txt "全探索=bench/ours5rf_L1.txt"
 ```
 
-詳しくは REPORT.md、再開用のメモは PLAN.md にあります。
+### 結果のページ
+```sh
+python3 tools/describe.py results/d6.txt results/desc.json 40
+python3 tools/describe_alg.py points bench/lattice5rf.txt bench/lattice5rf_desc.json
+python3 tools/describe_alg.py targets results/targets.txt results/alg5last.txt bench/alg5_desc.json
+python3 tools/build_web.py results/desc.json 6 40 bench/lattice5rf_desc.json 5 bench/vs_random.json bench/alg5_desc.json results/targets.txt
+npm install && node tools/e2e.mjs                        # web/dist/index.html を確認
+```
+
+## ファイル
+- `REPORT.md` — 目的、先行研究との違い、モデル、方法、検証、結果。
+- `PLAN.md` — 開発の記録。
+- `results/` — 探索の出力（大きな格子ファイルは含まない）。`bench/` — ReferenceFinder との比較。
+
+## 作成について
+この研究は、Claude Code（Anthropic の Claude）が自律的に設計・実装・検証しました。
+
+## ライセンス
+MIT（`LICENSE`）。ただし `bench/rfbench.cpp` は ReferenceFinder（GPL v2）と一緒にビルドするため GPL-2.0-or-later です。
+ReferenceFinder 自体はこのリポジトリに含みません。

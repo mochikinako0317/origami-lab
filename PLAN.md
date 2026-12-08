@@ -84,4 +84,3 @@
   `python3 tools/build_web.py DESC.json MAXD 40 bench/lattice5rf_desc.json 5 bench/vs_random.json bench/alg5_desc.json results/targets.txt`
 - 折り方の制限（5 回＋1、分母 ≤ 64）: results/d5_ops*.txt。印が 5 回で届く数: 全部 630、O1–O4 602、O1–O5 626、O1–O4+O7 621、O2 のみ 212。
 - 残り: d6 の完了 → verify/analyze/describe(MAXD 6) → ページ再構築 → e2e → 公開 → REPORT の v1 結果。
-- 公開: https://claude.ai/artifact/H3o2bfKEogfeJMEMoHBD2B（slug 81f61253-34eb-466f-acb0-b9d18eba3ec4、version 1796690611-cc27、分数部分は 5 回のデータ）

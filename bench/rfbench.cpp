@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later (built together with ReferenceFinder, which is GPL v2)
 // Benchmark driver for Lang's ReferenceFinder (ext/rf-orig, default settings): builds its database and reports,
 // for each target point, the best mark error among database marks of rank <= k (k = 1..6).
 // usage: rfbench targets.txt > out   (targets: "x y" per line)
