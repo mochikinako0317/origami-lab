@@ -185,14 +185,18 @@ def rf_ok(op, ix, L, P, c):
 
 def replay(steps, rules):
     L = list(EDGES)
+    loose = False
     for step in steps:
         m = re.match(r'O(\d)\[(-?\d+),(-?\d+),(-?\d+),(-?\d+),(-?\d+)\]:(.+)', step)
         op, ix, root = int(m[1]), [int(m[i]) for i in range(2, 6)], int(m[6])
         approx = [mpf(x) for x in m[7].split(',')]
         P = points(L)
         c, imgs = fold(op, ix, root, L, P, approx)
-        if sum(fabs(c[i] - approx[i]) for i in range(3)) > mpf('1e-12'):
+        # O6 with a double root (a tangent case) is only good to ~sqrt(eps) = 1e-10 in long double; the exact root is used from here on
+        d = sum(fabs(c[i] - approx[i]) for i in range(3))
+        if d > (mpf('1e-8') if op == 6 or loose else mpf('1e-12')):
             return None, f'{step[:12]} replays to a different crease'
+        loose = loose or d > mpf('1e-12')  # later folds inherit the long double error of a tangent O6
         if not all(on(X) for X in imgs):
             return None, 'a moved point leaves the paper'
         if rules and not rf_ok(op, ix, L, P, c):
@@ -218,7 +222,7 @@ if len(sys.argv) > 3 and sys.argv[3] == 'points':
             for a in range(len(L)):
                 for b in range(a + 1, len(L)):
                     p = meet(L[a], L[b])
-                    if p and fabs(p[0] - ax) < mpf('1e-12') and fabs(p[1] - ay) < mpf('1e-12'):
+                    if p and fabs(p[0] - ax) < mpf('1e-8') and fabs(p[1] - ay) < mpf('1e-8'):
                         cand.append(fabs(L[a][0] * L[b][1] - L[b][0] * L[a][1]))
             if not cand or max(cand) < mpf('0.342'):
                 e = 'claimed point missing or crossing angle < 20 degrees'
@@ -227,7 +231,7 @@ if len(sys.argv) > 3 and sys.argv[3] == 'points':
             else:
                 q = mapp((ax, ay), g)
                 got = sqrt((q[0] - tx) ** 2 + (q[1] - ty) ** 2)
-                if fabs(got - err) > 1e-3 * err + mpf('1e-15'):
+                if fabs(got - err) > 1e-3 * err + mpf('1e-9'):
                     e = f'error {float(got):.3e} != claimed {err:.3e}'
         if e:
             bad += 1

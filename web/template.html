@@ -61,6 +61,17 @@ section.free > p, section.vs > p { margin: 0 0 18px; color: var(--sub); max-widt
 .fans .err { margin: 8px 0 0; color: var(--sub); }
 .fans .modes { margin-top: 16px; }
 #fsteps { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+section.alg { margin-top: 72px; }
+section.alg h2 { font-size: 22px; margin: 0 0 4px; }
+section.alg > p { margin: 0 0 18px; color: var(--sub); max-width: 40em; }
+.agroups { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px 28px; }
+.agroups h3 { font-size: 14px; color: var(--sub); font-weight: 600; margin: 0 0 6px; }
+.agroups ul { list-style: none; margin: 0; padding: 0; }
+.agroups button { font: inherit; font-size: 15px; width: 100%; display: flex; justify-content: space-between; gap: 10px; background: none; border: 0; border-bottom: 1px solid var(--rule); padding: 6px 2px; cursor: pointer; color: var(--ink); text-align: left; }
+.agroups button[aria-pressed="true"] { color: var(--kami); font-weight: 700; }
+.agroups button small { color: var(--sub); font-weight: 400; white-space: nowrap; }
+.aans { margin-top: 28px; }
+.aans .q2 { font-size: clamp(22px, 3.2vw, 30px); font-weight: 700; margin: 0; }
 section.vs { margin-top: 72px; }
 .chart { background: #fff; border-radius: 6px; padding: 16px 16px 8px; max-width: 720px; position: relative; }
 .chart svg { display: block; width: 100%; height: auto; }
@@ -106,6 +117,13 @@ button:focus-visible { outline: 3px solid var(--fold); outline-offset: 2px; }
   </div>
   <ol class="steps" id="fsteps"></ol>
 </section>
+<section class="alg" id="alg">
+  <h2>分数にならない長さと角度</h2>
+  <p>√2 や ∛2、正七角形の角のような、分数では表せない長さや角度も折って作れます。押すと最少の折り方を出します。</p>
+  <div class="agroups" id="agroups"></div>
+  <div class="aans" id="aans"></div>
+  <ol class="steps" id="asteps"></ol>
+</section>
 <section class="vs" id="vs">
   <h2>ReferenceFinder とくらべる</h2>
   <p>同じ点を目標にして、折る回数ごとの誤差（15 cm の紙、すべての点の中央値）をくらべました。一度つけた折り線は何度でも使えるので、同じ回数でもずっと近くまで届きます。</p>
@@ -148,7 +166,7 @@ function diagram(e, i, mode = st.mode, uid = '') {
   const target = last && mode !== 'mark';
   g += seg(s[i].l, target ? 'stroke="var(--fold)" stroke-width="2.2"' : 'stroke="var(--fold)" stroke-width="1.6" stroke-dasharray="4 3"');
   if (mode === 'split' && last) for (let j = 0; j < i; j++) { const l = s[j].l; if (Math.abs(l[0]) < 1e-12 || Math.abs(l[1]) < 1e-12) g += seg(l, 'stroke="var(--fold)" stroke-width="1.4"'); }
-  const mvs = !s[i].mv ? [] : Array.isArray(s[i].mv[0][0]) ? s[i].mv : [s[i].mv];
+  const mvs = !s[i].mv || !s[i].mv.length ? [] : Array.isArray(s[i].mv[0][0]) ? s[i].mv : [s[i].mv];
   for (const [p, q] of mvs) {
     const mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, dx = q[0] - p[0], dy = q[1] - p[1];
     const cx = mx - dy * 0.35, cy = my + dx * 0.35;
@@ -229,7 +247,7 @@ parseHash(); render();
 // ---- any point on the paper ----
 const EPS = 0.1 / 150;  // 0.1 mm on a 15 cm sheet
 const PSH = {1: '#eef3fa', 2: '#eef3fa', 3: '#cddcf0', 4: '#7f9fd0', 5: '#23406e'}, PMORE = '#f0d9a0';
-const mm = e => { const v = e * 150; return v >= 1 ? v.toFixed(1) + ' mm' : v >= 0.01 ? v.toFixed(2) + ' mm' : v >= 0.001 ? v.toFixed(3) + ' mm' : '0.001 mm 未満'; };
+const mm = e => { if (e < 1e-12) return 'ぴったり'; const v = e * 150; return v >= 1 ? v.toFixed(1) + ' mm' : v >= 0.01 ? v.toFixed(2) + ' mm' : v >= 0.001 ? v.toFixed(3) + ' mm' : '0.001 mm 未満'; };
 let fp = {i: 37, j: 62, k: null};
 function fkey(i, j) {
   let x = Math.min(i, 100 - i), y = Math.min(j, 100 - j); const sw = x > y; if (sw) [x, y] = [y, x];
@@ -262,7 +280,7 @@ function renderFree() {
   const avail = Object.keys(f.s).map(Number).sort((a, b) => a - b);
   let k = fp.k && f.s[fp.k] ? fp.k : (avail.find(k => f.e[k - 1] <= EPS) || avail[avail.length - 1]);
   const e = mapE(f.s[k], t);
-  fans.innerHTML = `<div class="big">${k}<span>回</span></div><p class="err">点 (${x.toFixed(2)}, ${y.toFixed(2)}) から ${mm(f.e[k - 1])} の点に印がつきます（15 cm の紙）。</p><div class="modes" role="group" aria-label="折る回数">` +
+  fans.innerHTML = `<div class="big">${k}<span>回</span></div><p class="err">${f.e[k - 1] < 1e-12 ? `点 (${x.toFixed(2)}, ${y.toFixed(2)}) にぴったり印がつきます。` : `点 (${x.toFixed(2)}, ${y.toFixed(2)}) から ${mm(f.e[k - 1])} の点に印がつきます（15 cm の紙）。`}</p><div class="modes" role="group" aria-label="折る回数">` +
     avail.map(kk => `<button aria-pressed="${kk === k}" data-k="${kk}">${kk}回<small>${mm(f.e[kk - 1])}</small></button>`).join('') + '</div>';
   fans.querySelectorAll('button[data-k]').forEach(b => b.onclick = () => { fp.k = +b.dataset.k; renderFree(); });
   ol.innerHTML = e.steps.map((s, i) => `<li class="${i === e.steps.length - 1 ? 'final' : ''}"><div class="no">${i + 1}</div>${diagram(e, i, 'mark', 'f')}<p>${s.text}</p>${i === e.steps.length - 1 ? '<p class="res">最後の折り線と、もう一本の線が交わる点が印です。</p>' : ''}</li>`).join('');
@@ -307,6 +325,43 @@ function renderChart() {
   });
 }
 if (typeof FREE !== 'undefined') initFree(); else document.getElementById('free').remove();
+
+// ---- lengths and angles that are not fractions ----
+const AGROUPS = [
+  ['平方根（定規とコンパスでも作れる）', ['sqrt2-1', '1/sqrt2', 'sqrt2/4', '2-sqrt3', '1/sqrt3', 'sqrt3/2', 'sqrt3/4', 'phi-1', '1/phi^3', '1/sqrt5']],
+  ['立方根（定規とコンパスでは作れない）', ['cbrt2-1', '1/cbrt2', 'cbrt2/2', '1/(1+cbrt2)', 'cbrt4-1', '1/cbrt3']],
+  ['正七角形・正九角形の長さ', ['cos(2pi/7)', 'cos(pi/7)', 'cos(3pi/7)', 'cos(2pi/9)', 'cos(pi/9)', 'cos(4pi/9)', 'tan(pi/9)', 'tan(2pi/9)']],
+  ['角度', ['angle_1pi/5', 'angle_2pi/5', 'angle_1pi/7', 'angle_2pi/7', 'angle_3pi/7', 'angle_1pi/9', 'angle_2pi/9', 'angle_4pi/9', 'angle_1pi/15']],
+];
+function aname(k) {
+  let m = k.match(/^angle_(\d+)pi\/(\d+)$/);
+  if (m) { const deg = 180 * m[1] / m[2]; return `${m[1] === '1' ? '' : m[1]}π/${m[2]}（${Number.isInteger(deg) ? deg : deg.toFixed(2)}°）`; }
+  return k.replace(/sqrt(\d)/g, '√$1').replace(/cbrt(\d)/g, '∛$1').replace('phi^3', 'φ³').replace('phi', 'φ').replace(/(\d)pi/g, '$1π').replace(/\bpi/g, 'π').replace('-', ' − ').replace('+', ' + ');
+}
+let ast = {k: 'cbrt2-1', slot: null};
+function renderAlg() {
+  const box = document.getElementById('agroups');
+  box.innerHTML = AGROUPS.map(([title, ks]) => `<div><h3>${title}</h3><ul>${ks.filter(k => ALG[k]).map(k => {
+    const a = ALG[k], best = a.line ? `線 ${a.line.n}回` : [a.mark && `印 ${a.mark.n}回`, a.crease && `線 ${a.crease.n}回`].filter(Boolean).join('・');
+    return `<li><button aria-pressed="${k === ast.k}" data-k="${k}">${aname(k)}<small>${best}</small></button></li>`;
+  }).join('')}</ul></div>`).join('');
+  box.querySelectorAll('button[data-k]').forEach(b => b.onclick = () => {
+    ast = {k: b.dataset.k, slot: null}; renderAlg();
+    const a = document.getElementById('aans'), r = a.getBoundingClientRect();
+    if (r.top > innerHeight * 0.6) a.scrollIntoView({block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+  });
+  const a = ALG[ast.k], ans = document.getElementById('aans'), ol = document.getElementById('asteps');
+  const slots = ['mark', 'crease', 'line'].filter(x => a[x]);
+  const slot = ast.slot && a[ast.slot] ? ast.slot : slots[0], e = a[slot];
+  const isAngle = slot === 'line', v = ALGV[ast.k];
+  const what = isAngle ? `辺と ${aname(ast.k)} の角をなす線を折る` : `辺の ${aname(ast.k)}（= ${v.toFixed(4)}）のところに${slot === 'mark' ? '印をつける' : '辺と平行な線を折る'}`;
+  ans.innerHTML = `<p class="q2">${what}には、最少で</p><div class="answer"><div class="big">${e.n}<span>回</span></div><p>${e.n - 1}回以下で作る方法はありません。</p></div>` +
+    (slots.length > 1 ? `<div class="modes" role="group" aria-label="作るもの">${slots.map(x => `<button aria-pressed="${x === slot}" data-s="${x}">${x === 'mark' ? '印をつける' : '線を折る'}<small>${a[x].n}回</small></button>`).join('')}</div>` : '');
+  ans.querySelectorAll('button[data-s]').forEach(b => b.onclick = () => { ast.slot = b.dataset.s; renderAlg(); });
+  const mode = slot === 'mark' ? 'mark' : 'crease';
+  ol.innerHTML = e.steps.map((s, i) => `<li class="${i === e.steps.length - 1 ? 'final' : ''}"><div class="no">${i + 1}</div>${diagram(e, i, mode, 'a')}<p>${s.text}</p></li>`).join('');
+}
+if (typeof ALG !== 'undefined') renderAlg(); else document.getElementById('alg').remove();
 if (typeof VS !== 'undefined') renderChart(); else document.getElementById('vs').remove();
 </script>
 </body>

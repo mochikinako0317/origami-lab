@@ -1,5 +1,5 @@
 """Build web/dist/index.html.
-Usage: python tools/build_web.py results/desc6.json MAXD GRIDMAX [points.json FMAX vs.json]
+Usage: python tools/build_web.py results/desc6.json MAXD GRIDMAX [points.json FMAX vs.json [alg.json targets.txt]]
 points.json: tools/describe_alg.py points output for the 0.01 lattice; vs.json: {"rf": [...], "ours": [...]} median errors."""
 import json, sys, os
 
@@ -31,10 +31,18 @@ if len(sys.argv) > 4:
         free[key] = {'e': [float(f'{e:.3g}') for e in err],
                      's': {k: rnd({x: by[k][x] for x in ('n', 'mark', 'steps', 'labels')}) for k in by if int(k) >= 3}}
     vs = json.load(open(sys.argv[6]))
+    foot_alg = ''
     foot += ('　好きな点の折り方は、O6（2つの点を2本の線に同時に乗せる）を含む7種類すべての折り方を使い、'
              f'ReferenceFinder と同じ規則（見えている点や縁だけを動かす、細いフラップを作らない、20°以上で交わる線の交点だけを印にする）で{fmax}回まで調べ尽くした結果です。'
              '0.01 刻みの点ごとに最も近い印を求め、手順はすべて 60 桁の計算で再生して確かめています。')
-    extra = ('const FREE = ' + json.dumps(free, ensure_ascii=False, separators=(',', ':')) + f';\nconst FMAX = {fmax};\n'
+    if len(sys.argv) > 8:  # algebraic targets: describe_alg targets output + target values
+        A = json.load(open(sys.argv[7]))
+        vals = {ln.split()[0]: float(ln.split()[2]) for ln in open(sys.argv[8])}
+        foot_alg = ('　分数にならない長さと角度も、同じ7種類の折り方で、紙の上に乗る動きだけを使って5回まで調べ尽くした結果です'
+                    '（見えない点を動かすことも許しています）。手順は 60 桁の計算で再生して確かめています。')
+        extra += 'const ALG = ' + json.dumps(rnd(A), ensure_ascii=False, separators=(',', ':')) + ';\nconst ALGV = ' + json.dumps({k: vals[k] for k in A}) + ';\n'
+    foot += foot_alg if len(sys.argv) > 8 else ''
+    extra += ('const FREE = ' + json.dumps(free, ensure_ascii=False, separators=(',', ':')) + f';\nconst FMAX = {fmax};\n'
              + 'const VS = ' + json.dumps(vs) + ';\n')
 html = open('web/template.html').read().replace(
     '/*DATA*/', 'const DATA = ' + json.dumps(D, ensure_ascii=False, separators=(',', ':')) + f';\nconst MAXD = {maxd};\nconst GRIDMAX = {gridmax};\n'

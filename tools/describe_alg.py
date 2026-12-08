@@ -94,12 +94,21 @@ if __name__ == '__main__':
     mode = sys.argv[1]
     res = {}
     if mode == 'targets':
+        TV = {ln.split()[0]: mpf(ln.split()[2]) for ln in open(sys.argv[2])}
         for ln in open(sys.argv[3]):
             f = ln.split()
             if f[3] == '-1':
                 continue
             steps, labels, L = describe(f[4:])
-            res.setdefault(f[0], {})[f[2]] = {'n': int(f[3]), 'steps': steps, 'labels': labels}
+            e = {'n': int(f[3]), 'steps': steps, 'labels': labels}
+            if f[2] == 'mark':  # where the last crease meets an edge at t (or 1 - t)
+                t, c = TV[f[0]], L[-1]
+                for ed in EDGES:
+                    q = meet(c, ed)
+                    if q and on(q) and any(fabs(v - w) < mpf('1e-20') for v in (q[0], q[1]) for w in (t, 1 - t)) and any(fabs(v) < TOL or fabs(v - 1) < TOL for v in q):
+                        e['mark'] = [float(q[0]), float(q[1])]
+                        break
+            res.setdefault(f[0], {})[f[2]] = e
         json.dump(res, open(sys.argv[4], 'w'), ensure_ascii=False)
     else:
         for ln in open(sys.argv[2]):
